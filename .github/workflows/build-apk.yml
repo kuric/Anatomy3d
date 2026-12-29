@@ -1,14 +1,24 @@
-name: Build Android APK
+name: Build & Release Android App
 
 on:
   push:
     branches:
       - main
       - master
+    tags:
+      - "v*"
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag (e.g. v1.0.0). Leave empty for automatic tag."
+        required: false
+        type: string
+
+permissions:
+  contents: write
 
 jobs:
-  build-debug-apk:
+  build-and-release:
     runs-on: ubuntu-latest
 
     steps:
@@ -35,31 +45,103 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Prepare debug keystore
+      - name: Prepare release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          SECRET_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          SECRET_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -f debug.keystore.base64 ]; then
-            base64 -d debug.keystore.base64 > debug.keystore
-          elif [ ! -f debug.keystore ]; then
+          KEYSTORE_FILE="${GITHUB_WORKSPACE}/my-upload-key.jks"
+          echo "KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
+
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$SECRET_STORE_PASSWORD" ] && [ -n "$SECRET_KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | tr -d '\n' | base64 -d > "$KEYSTORE_FILE"
+            echo "STORE_PASSWORD=$SECRET_STORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$SECRET_KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "USING_CUSTOM_KEYSTORE=true" >> "$GITHUB_ENV"
+            echo "Using release signing key from GitHub Secrets."
+          else
+            # Fallback self-signed upload key so release APK/AAB builds succeed before secrets are configured
+            GEN_PASS="$(openssl rand -hex 16)"
+            echo "::add-mask::$GEN_PASS"
             keytool -genkeypair -v \
-              -keystore debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
+              -keystore "$KEYSTORE_FILE" \
+              -storepass "$GEN_PASS" \
+              -alias upload \
+              -keypass "$GEN_PASS" \
               -keyalg RSA \
               -keysize 2048 \
               -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
+              -dname "CN=Anatomy3D Release,O=Anatomy3D,C=UA"
+            echo "STORE_PASSWORD=$GEN_PASS" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$GEN_PASS" >> "$GITHUB_ENV"
+            echo "USING_CUSTOM_KEYSTORE=false" >> "$GITHUB_ENV"
+            echo "::warning::GitHub Secrets (KEYSTORE_BASE64, STORE_PASSWORD, KEY_PASSWORD) not set. Generated a temporary signing key for this release."
           fi
 
-      - name: Build Debug APK
+      - name: Determine release version tag
+        id: meta
+        run: |
+          if [ -n "${{ github.event.inputs.release_tag }}" ]; then
+            TAG="${{ github.event.inputs.release_tag }}"
+          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          else
+            VER_NAME="$(grep -oE 'versionName\s*=\s*"[^"]+"' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)"/\1/')"
+            VER_NAME="${VER_NAME:-1.0}"
+            TAG="v${VER_NAME}.${GITHUB_RUN_NUMBER}"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Release tag: $TAG"
+
+      - name: Build Release APK and AAB
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleDebug --no-daemon
+          ./gradlew :app:assembleRelease :app:bundleRelease --no-daemon
 
-      - name: Upload APK artifact
+      - name: Rename release outputs and generate notes
+        id: files
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/anatomy3d-${TAG}-release.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "dist/anatomy3d-${TAG}-release.aab"
+          echo "apk=dist/anatomy3d-${TAG}-release.apk" >> "$GITHUB_OUTPUT"
+          echo "aab=dist/anatomy3d-${TAG}-release.aab" >> "$GITHUB_OUTPUT"
+
+          if [ "$USING_CUSTOM_KEYSTORE" = "true" ]; then
+            SIGN_NOTE="> Підписано постійним релізним ключем із GitHub Secrets."
+          else
+            SIGN_NOTE="> ⚠️ Підписано тимчасовим ключем (щоб наступні оновлення встановлювались поверх попередньої версії без видалення та для Google Play, додайте \`KEYSTORE_BASE64\`, \`STORE_PASSWORD\` і \`KEY_PASSWORD\` у **Settings → Secrets and variables → Actions**)."
+          fi
+
+          cat > dist/release_notes.md <<EOF
+          Релізна збірка **Анатомія 3D** (\`${TAG}\`).
+
+          - **APK** (\`anatomy3d-${TAG}-release.apk\`) — для прямого встановлення на телефон Android.
+          - **AAB** (\`anatomy3d-${TAG}-release.aab\`) — пакет для публікації в Google Play.
+
+          ${SIGN_NOTE}
+          EOF
+
+      - name: Upload release artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: anatomy3d-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: anatomy3d-${{ steps.meta.outputs.tag }}-release
+          path: |
+            ${{ steps.files.outputs.apk }}
+            ${{ steps.files.outputs.aab }}
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: "Анатомія 3D ${{ steps.meta.outputs.tag }}"
+          make_latest: true
+          generate_release_notes: true
+          body_path: dist/release_notes.md
+          files: |
+            ${{ steps.files.outputs.apk }}
+            ${{ steps.files.outputs.aab }}
