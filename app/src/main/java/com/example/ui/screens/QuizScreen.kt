@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Biotech
 import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.LocalFireDepartment
@@ -37,7 +38,16 @@ import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -94,8 +104,11 @@ fun QuizScreen(
     state: QuizUiState,
     onSelectCategory: (QuizCategory) -> Unit,
     onSelectMode: (QuizMode) -> Unit,
+    onSelectLimit: (Int?) -> Unit,
     onStartQuiz: (QuizCategory, QuizMode) -> Unit,
     onAnswerClassic: (Int) -> Unit,
+    onTypedLatinChange: (String) -> Unit,
+    onSubmitLatin: () -> Unit,
     onAnswer3D: (String?) -> Unit,
     onToggleHint: () -> Unit,
     onResetQuizCamera: () -> Unit,
@@ -124,6 +137,8 @@ fun QuizScreen(
                 ActiveQuizSessionView(
                     state = state,
                     onAnswerClassic = onAnswerClassic,
+                    onTypedLatinChange = onTypedLatinChange,
+                    onSubmitLatin = onSubmitLatin,
                     onAnswer3D = onAnswer3D,
                     onToggleHint = onToggleHint,
                     onResetQuizCamera = onResetQuizCamera,
@@ -136,6 +151,7 @@ fun QuizScreen(
                     state = state,
                     onSelectCategory = onSelectCategory,
                     onSelectMode = onSelectMode,
+                    onSelectLimit = onSelectLimit,
                     onStartQuiz = onStartQuiz
                 )
             }
@@ -148,6 +164,7 @@ private fun QuizHubView(
     state: QuizUiState,
     onSelectCategory: (QuizCategory) -> Unit,
     onSelectMode: (QuizMode) -> Unit,
+    onSelectLimit: (Int?) -> Unit,
     onStartQuiz: (QuizCategory, QuizMode) -> Unit
 ) {
     LazyColumn(
@@ -230,25 +247,60 @@ private fun QuizHubView(
                             ),
                             icon = {
                                 Icon(
-                                    imageVector = if (mode == QuizMode.FIND_IN_3D) Icons.Filled.TouchApp else Icons.Filled.Quiz,
+                                    imageVector = when (mode) {
+                                        QuizMode.FIND_IN_3D -> Icons.Filled.TouchApp
+                                        QuizMode.TYPE_LATIN -> Icons.Filled.TextFields
+                                        QuizMode.CLASSIC -> Icons.Filled.Quiz
+                                    },
                                     contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
                         ) {
-                            Text(mode.titleUk, style = MaterialTheme.typography.labelLarge)
+                            Text(mode.titleUk, style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
                 Text(
-                    text = if (state.selectedMode == QuizMode.FIND_IN_3D) {
-                        "Обертай OpenGL ES 3D-модель та торкайся потрібної кістки, органу чи органели напряму"
-                    } else {
-                        "Обирай правильну відповідь із 4 варіантів із 3D-підказкою на моделі"
+                    text = when (state.selectedMode) {
+                        QuizMode.FIND_IN_3D -> "Обертай OpenGL ES 3D-модель та торкайся потрібної кістки, органу чи органели напряму"
+                        QuizMode.TYPE_LATIN -> "Дивись на підсвічену кістку в 3D і вводь її офіційну латинську назву (Terminologia Anatomica)"
+                        QuizMode.CLASSIC -> "Обирай правильну відповідь із 4 варіантів із 3D-підказкою на моделі"
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = AtlasTextSecondary
                 )
+            }
+        }
+
+        // Session Length Switcher (works for all 3 modes!)
+        item {
+            val limitOptions = listOf(15 to "15", 30 to "30", 50 to "50", null to "Усі")
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Кількість запитань у раунді",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = AtlasTextSecondary
+                )
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    limitOptions.forEachIndexed { index, (value, label) ->
+                        val selected = state.selectedQuestionLimit == value
+                        SegmentedButton(
+                            selected = selected,
+                            onClick = { onSelectLimit(value) },
+                            shape = SegmentedButtonDefaults.itemShape(index, limitOptions.size),
+                            modifier = Modifier.testTag("quiz_limit_${value ?: "all"}"),
+                            colors = SegmentedButtonDefaults.colors(
+                                activeContainerColor = AtlasCyan,
+                                activeContentColor = AtlasObsidian,
+                                inactiveContainerColor = AtlasSurface,
+                                inactiveContentColor = AtlasTextSecondary
+                            )
+                        ) {
+                            Text(label, style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
             }
         }
 
@@ -261,8 +313,13 @@ private fun QuizHubView(
             )
         }
 
-        items(QuizCategory.entries) { category ->
-            val count = AnatomyRepository.buildQuizSession(category, state.selectedMode).size
+        val visibleCategories = if (state.selectedMode == QuizMode.TYPE_LATIN) {
+            listOf(QuizCategory.BONE_NAMES)
+        } else {
+            QuizCategory.entries
+        }
+        items(visibleCategories) { category ->
+            val count = AnatomyRepository.quizCountFor(category, state.selectedMode)
             val (icon, accent) = when (category) {
                 QuizCategory.ALL -> Icons.Filled.Quiz to AtlasCyan
                 QuizCategory.BONE_NAMES -> Icons.Filled.Biotech to AtlasBoneIvory
@@ -370,7 +427,7 @@ private fun QuizCategoryCard(
                     color = AtlasTextSecondary
                 )
                 Text(
-                    text = "$questionCount запитань",
+                    text = if (questionCount >= 100) "$questionCount запитань у базі" else "$questionCount запитань",
                     style = MaterialTheme.typography.labelSmall,
                     color = accent
                 )
@@ -441,6 +498,8 @@ private fun RecentResultRow(record: QuizResultRecord) {
 private fun ActiveQuizSessionView(
     state: QuizUiState,
     onAnswerClassic: (Int) -> Unit,
+    onTypedLatinChange: (String) -> Unit,
+    onSubmitLatin: () -> Unit,
     onAnswer3D: (String?) -> Unit,
     onToggleHint: () -> Unit,
     onResetQuizCamera: () -> Unit,
@@ -739,6 +798,67 @@ private fun ActiveQuizSessionView(
                 }
             }
 
+            // Latin Typing Mode Input
+            if (question.mode == QuizMode.TYPE_LATIN) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = state.typedLatinInput,
+                        onValueChange = onTypedLatinChange,
+                        enabled = !state.isAnswered,
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("quiz_latin_input"),
+                        shape = RoundedCornerShape(16.dp),
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(fontStyle = FontStyle.Italic),
+                        label = { Text("Назва кістки латиною") },
+                        placeholder = { Text("Напр.: Femur або Os frontale") },
+                        trailingIcon = {
+                            if (state.typedLatinInput.isNotEmpty() && !state.isAnswered) {
+                                IconButton(onClick = { onTypedLatinChange("") }) {
+                                    Icon(Icons.Filled.Close, contentDescription = "Очистити")
+                                }
+                            }
+                        },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Ascii,
+                            capitalization = KeyboardCapitalization.Sentences,
+                            imeAction = ImeAction.Done
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onDone = { if (!state.isAnswered) onSubmitLatin() }
+                        ),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = AtlasCyan,
+                            unfocusedBorderColor = AtlasGlassBorder,
+                            focusedTextColor = AtlasTextPrimary,
+                            unfocusedTextColor = AtlasTextPrimary,
+                            disabledTextColor = if (state.isCurrentAnswerCorrect) AtlasSuccess else AtlasError,
+                            disabledBorderColor = if (state.isCurrentAnswerCorrect) AtlasSuccess else AtlasError,
+                            focusedLabelColor = AtlasCyan,
+                            unfocusedLabelColor = AtlasTextSecondary
+                        )
+                    )
+                    if (!state.isAnswered) {
+                        Button(
+                            onClick = onSubmitLatin,
+                            enabled = state.typedLatinInput.isNotBlank(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("quiz_submit_latin_button"),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = AtlasCyan,
+                                contentColor = AtlasObsidian
+                            )
+                        ) {
+                            Text("Перевірити", style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+            }
+
             // Explanation & Next Button after Answering
             AnimatedVisibility(visible = state.isAnswered, enter = fadeIn()) {
                 val tappedName = AnatomyRepository.findPart(state.tapped3DPartId)?.nameUk
@@ -759,12 +879,15 @@ private fun ActiveQuizSessionView(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = if (state.isCurrentAnswerCorrect) {
-                                    "Правильно! +1 бал"
-                                } else if (question.mode == QuizMode.FIND_IN_3D && tappedName != null && targetName != null) {
-                                    "Ви натиснули: $tappedName. Правильно: $targetName"
-                                } else {
-                                    "Не зовсім так"
+                                text = when {
+                                    state.isCurrentAnswerCorrect && question.mode == QuizMode.TYPE_LATIN ->
+                                        "Правильно! +1 бал · ${question.canonicalLatinAnswer}"
+                                    state.isCurrentAnswerCorrect -> "Правильно! +1 бал"
+                                    question.mode == QuizMode.TYPE_LATIN ->
+                                        "Правильна назва: ${question.canonicalLatinAnswer}"
+                                    question.mode == QuizMode.FIND_IN_3D && tappedName != null && targetName != null ->
+                                        "Ви натиснули: $tappedName. Правильно: $targetName"
+                                    else -> "Не зовсім так"
                                 },
                                 style = MaterialTheme.typography.titleSmall,
                                 color = bannerAccent

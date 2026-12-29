@@ -54,11 +54,13 @@ data class AtlasUiState(
 data class QuizUiState(
     val selectedCategory: QuizCategory = QuizCategory.ALL,
     val selectedMode: QuizMode = QuizMode.CLASSIC,
+    val selectedQuestionLimit: Int? = 15,
     val questions: List<QuizQuestion> = emptyList(),
     val currentIndex: Int = 0,
     val isSessionActive: Boolean = false,
     val isSessionFinished: Boolean = false,
     val selectedOptionIndex: Int? = null,
+    val typedLatinInput: String = "",
     val tapped3DPartId: String? = null,
     val isAnswered: Boolean = false,
     val isCurrentAnswerCorrect: Boolean = false,
@@ -505,21 +507,28 @@ class AnatomyViewModel(application: Application) : AndroidViewModel(application)
         _quizState.update { it.copy(selectedMode = mode) }
     }
 
+    fun selectQuizLimit(limit: Int?) {
+        _quizState.update { it.copy(selectedQuestionLimit = limit) }
+    }
+
     fun startQuizSession(
         category: QuizCategory = _quizState.value.selectedCategory,
         mode: QuizMode = _quizState.value.selectedMode
     ) {
-        val sessionQuestions = AnatomyRepository.buildQuizSession(category, mode)
+        val limit = _quizState.value.selectedQuestionLimit
+        val effectiveCategory = if (mode == QuizMode.TYPE_LATIN) QuizCategory.BONE_NAMES else category
+        val sessionQuestions = AnatomyRepository.buildQuizSession(effectiveCategory, mode, limit)
         val firstCmd = cameraCommandForQuestion(sessionQuestions.firstOrNull())
         _quizState.update {
             it.copy(
-                selectedCategory = category,
+                selectedCategory = effectiveCategory,
                 selectedMode = mode,
                 questions = sessionQuestions,
                 currentIndex = 0,
                 isSessionActive = true,
                 isSessionFinished = false,
                 selectedOptionIndex = null,
+                typedLatinInput = "",
                 tapped3DPartId = null,
                 isAnswered = false,
                 isCurrentAnswerCorrect = false,
@@ -531,6 +540,45 @@ class AnatomyViewModel(application: Application) : AndroidViewModel(application)
             )
         }
     }
+
+    fun updateTypedLatinInput(value: String) {
+        if (_quizState.value.isAnswered) return
+        _quizState.update { it.copy(typedLatinInput = value) }
+    }
+
+    fun submitLatinAnswer() {
+        val state = _quizState.value
+        val question = state.currentQuestion ?: return
+        if (state.isAnswered || question.mode != QuizMode.TYPE_LATIN) return
+        val normalizedInput = normalizeLatin(state.typedLatinInput)
+        if (normalizedInput.isEmpty()) return
+
+        val accepted = (question.acceptedLatinAnswers + question.canonicalLatinAnswer)
+            .map { normalizeLatin(it) }
+            .filter { it.isNotEmpty() }
+            .toSet()
+        val correct = accepted.contains(normalizedInput)
+        val newScore = if (correct) state.score + 1 else state.score
+        val newStreak = if (correct) state.streak + 1 else 0
+        val newBestStreak = maxOf(state.bestStreakInSession, newStreak)
+
+        _quizState.update {
+            it.copy(
+                isAnswered = true,
+                isCurrentAnswerCorrect = correct,
+                score = newScore,
+                streak = newStreak,
+                bestStreakInSession = newBestStreak
+            )
+        }
+    }
+
+    private fun normalizeLatin(raw: String): String =
+        raw.trim()
+            .lowercase()
+            .replace(Regex("[^a-z0-9\\s-]"), "")
+            .replace("-", " ")
+            .replace(Regex("\\s+"), " ")
 
     fun answerClassicQuestion(optionIndex: Int) {
         val state = _quizState.value
@@ -631,6 +679,7 @@ class AnatomyViewModel(application: Application) : AndroidViewModel(application)
                 it.copy(
                     currentIndex = nextIdx,
                     selectedOptionIndex = null,
+                    typedLatinInput = "",
                     tapped3DPartId = null,
                     isAnswered = false,
                     isCurrentAnswerCorrect = false,
@@ -647,6 +696,7 @@ class AnatomyViewModel(application: Application) : AndroidViewModel(application)
                 isSessionActive = false,
                 isSessionFinished = false,
                 selectedOptionIndex = null,
+                typedLatinInput = "",
                 tapped3DPartId = null,
                 isAnswered = false,
                 showHint = false

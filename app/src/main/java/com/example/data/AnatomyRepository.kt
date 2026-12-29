@@ -1517,17 +1517,38 @@ object AnatomyRepository {
         )
     )
 
+    val allQuizQuestions: List<QuizQuestion> by lazy {
+        val merged = ArrayList<QuizQuestion>(560)
+        merged.addAll(quizQuestions)
+        merged.addAll(ExpandedQuizBank.buildAllQuestions(parts))
+        val seen = HashSet<String>(merged.size)
+        merged.filter { q ->
+            val key = "${q.mode.name}|${q.category.name}|${q.prompt.trim().lowercase()}"
+            seen.add(key)
+        }
+    }
+
     fun findPart(id: String?): AnatomyPart? = id?.let { target -> parts.firstOrNull { it.id == target } }
 
     fun partsByCategory(category: AnatomyCategory?): List<AnatomyPart> =
         if (category == null) parts else parts.filter { it.category == category }
 
-    fun buildQuizSession(category: QuizCategory, mode: QuizMode): List<QuizQuestion> {
-        val pool = quizQuestions.filter { question ->
+    fun quizCountFor(category: QuizCategory, mode: QuizMode): Int =
+        allQuizQuestions.count { question ->
+            question.mode == mode && (category == QuizCategory.ALL || question.category == category)
+        }
+
+    fun buildQuizSession(
+        category: QuizCategory,
+        mode: QuizMode,
+        limit: Int? = null
+    ): List<QuizQuestion> {
+        val pool = allQuizQuestions.filter { question ->
             val matchMode = question.mode == mode
             val matchCategory = category == QuizCategory.ALL || question.category == category
             matchMode && matchCategory
         }
-        return if (pool.isNotEmpty()) pool.shuffled() else quizQuestions.filter { it.mode == mode }.shuffled()
+        val shuffled = if (pool.isNotEmpty()) pool.shuffled() else allQuizQuestions.filter { it.mode == mode }.shuffled()
+        return if (limit != null && limit > 0) shuffled.take(limit) else shuffled
     }
 }

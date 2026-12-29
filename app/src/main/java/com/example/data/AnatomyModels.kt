@@ -82,8 +82,9 @@ enum class QuizCategory(val titleUk: String, val subtitleUk: String) {
 }
 
 enum class QuizMode(val titleUk: String) {
-    CLASSIC("З варіантами"),
-    FIND_IN_3D("Знайди в 3D")
+    CLASSIC("Варіанти"),
+    TYPE_LATIN("Латиною"),
+    FIND_IN_3D("У 3D")
 }
 
 data class QuizQuestion(
@@ -97,7 +98,9 @@ data class QuizQuestion(
     val options: List<String> = emptyList(),
     val correctOptionIndex: Int = 0,
     val explanation: String,
-    val hintUk: String = ""
+    val hintUk: String = "",
+    val canonicalLatinAnswer: String = "",
+    val acceptedLatinAnswers: List<String> = emptyList()
 )
 
 data class QuizResultRecord(
