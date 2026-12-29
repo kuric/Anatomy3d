@@ -1,0 +1,6 @@
+{
+  "name": "Анатомія 3D",
+  "description": "Інтерактивний 3D-атлас скелета, внутрішніх органів, системних взаємодій та будови клітини на OpenGL ES.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
