@@ -1163,103 +1163,37 @@ object ExpandedQuizBank {
     }
 
     private fun derivedTypeLatinBoneQuestions(parts: List<AnatomyPart>): List<QuizQuestion> {
-        val bones = parts.filter { it.category == AnatomyCategory.BONE && it.nameLat.isNotBlank() }
-        val out = ArrayList<QuizQuestion>(bones.size + 32)
+        val partById = parts.associateBy { it.id }
+        val allEntries = Full206BonesData.all206Bones + Full206BonesData.extraSubPartsForLatin
+        val out = ArrayList<QuizQuestion>(allEntries.size + 4)
 
-        bones.forEach { bone ->
-            val uk = shortUkName(bone.nameUk)
-            val lat = bone.nameLat.substringBefore("(").trim()
-            val extraAliases = when (bone.id) {
-                "pelvis" -> listOf("Pelvis", "Os coxae", "Os ilium", "Ilium")
-                "atlas_c1" -> listOf("Atlas", "C1")
-                "axis_c2" -> listOf("Axis", "C2")
-                "coccyx" -> listOf("Os coccygis", "Coccyx")
-                "sacrum" -> listOf("Os sacrum", "Sacrum")
-                "ribs_true" -> listOf("Costae verae", "Costae I-VII", "Costae")
-                "ribs_false" -> listOf("Costae spuriae", "Costae VIII-X", "Costae")
-                "ribs_floating" -> listOf("Costae fluctuantes", "Costae XI-XII", "Costae")
-                "ear_ossicles" -> listOf("Ossicula auditus", "Ossicula auditoria")
-                "lacrimal_palatine_vomer" -> listOf("Os lacrimale", "Os palatinum", "Vomer", "Concha nasalis inferior")
-                "cervical_spine" -> listOf("Vertebrae cervicales", "Pars cervicalis")
-                "thoracic_spine" -> listOf("Vertebrae thoracicae", "Pars thoracica")
-                "lumbar_spine" -> listOf("Vertebrae lumbales", "Pars lumbalis")
-                "hand_phalanges" -> listOf("Phalanges manus", "Phalanges")
-                "foot_phalanges" -> listOf("Phalanges pedis", "Phalanges")
-                else -> emptyList()
+        allEntries.forEach { entry ->
+            val part = partById[entry.targetPartId]
+            val summary = part?.shortSummary ?: entry.hintUk
+            val firstLetters = entry.latinName.take(3)
+            val aliases = LinkedHashSet<String>()
+            aliases.addAll(expandAcceptedLatin(entry.latinName, entry.extraLatinAliases))
+            entry.extraLatinAliases.forEach { alias ->
+                aliases.addAll(expandAcceptedLatin(alias))
             }
-            val firstLetters = lat.take(3)
-            out.add(
-                QuizQuestion(
-                    id = "qt_lat_${bone.id}",
-                    category = QuizCategory.BONE_NAMES,
-                    mode = QuizMode.TYPE_LATIN,
-                    prompt = "Введи латинську назву підсвіченої кістки: «$uk».",
-                    targetPartId = bone.id,
-                    showTargetHighlightedIn3D = true,
-                    layerModeFor3D = LayerMode.SKELETON,
-                    explanation = "Офіційна назва за Terminologia Anatomica: $lat. ${bone.shortSummary}",
-                    hintUk = "Ділянка: ${bone.region} · починається на «$firstLetters…»",
-                    canonicalLatinAnswer = lat,
-                    acceptedLatinAnswers = expandAcceptedLatin(lat, extraAliases)
-                )
-            )
-        }
-
-        // Individual tiny & sub-bones (ear ossicles, tiny facial bones, sternal parts, carpals, tarsals, ribs)
-        val tinyBones = listOf(
-            Triple("ear_ossicles", "Молоточок (слухова кісточка)", "Malleus"),
-            Triple("ear_ossicles", "Коваделко (слухова кісточка)", "Incus"),
-            Triple("ear_ossicles", "Стремінце (найменша кістка тіла)", "Stapes"),
-            Triple("lacrimal_palatine_vomer", "Слізна кістка очниці", "Os lacrimale"),
-            Triple("lacrimal_palatine_vomer", "Піднебінна кістка", "Os palatinum"),
-            Triple("lacrimal_palatine_vomer", "Нижня носова раковина", "Concha nasalis inferior"),
-            Triple("lacrimal_palatine_vomer", "Леміш (задня носова перегородка)", "Vomer"),
-            Triple("sternum", "Ручка грудини (верхня частина)", "Manubrium sterni"),
-            Triple("sternum", "Тіло грудини (середня частина)", "Corpus sterni"),
-            Triple("sternum", "Мечоподібний відросток грудини", "Processus xiphoideus"),
-            Triple("carpals", "Човноподібна кістка зап'ястка", "Os scaphoideum"),
-            Triple("carpals", "Півмісяцева кістка зап'ястка", "Os lunatum"),
-            Triple("carpals", "Тригранна кістка зап'ястка", "Os triquetrum"),
-            Triple("carpals", "Горохоподібна кістка зап'ястка", "Os pisiforme"),
-            Triple("carpals", "Трапеція (кістка зап'ястка)", "Os trapezium"),
-            Triple("carpals", "Трапецієподібна кістка зап'ястка", "Os trapezoideum"),
-            Triple("carpals", "Головчаста кістка зап'ястка", "Os capitatum"),
-            Triple("carpals", "Гачкувата кістка зап'ястка", "Os hamatum"),
-            Triple("tarsals", "Таранна кістка стопи", "Talus"),
-            Triple("tarsals", "П'яткова кістка стопи", "Calcaneus"),
-            Triple("tarsals", "Човноподібна кістка стопи", "Os naviculare"),
-            Triple("tarsals", "Кубоподібна кістка стопи", "Os cuboideum"),
-            Triple("tarsals", "Медіальна клиноподібна кістка стопи", "Os cuneiforme mediale"),
-            Triple("tarsals", "Проміжна клиноподібна кістка стопи", "Os cuneiforme intermedium"),
-            Triple("tarsals", "Латеральна клиноподібна кістка стопи", "Os cuneiforme laterale"),
-            Triple("ribs_true", "Перше справжнє ребро", "Costa I"),
-            Triple("ribs_floating", "Одинадцяте коливне ребро", "Costa XI"),
-            Triple("ribs_floating", "Дванадцяте коливне ребро", "Costa XII")
-        )
-
-        tinyBones.forEachIndexed { idx, (partId, ukName, latin) ->
-            val extra = when (latin) {
-                "Manubrium sterni" -> listOf("Manubrium")
-                "Corpus sterni" -> listOf("Corpus")
-                "Processus xiphoideus" -> listOf("Xiphoideus")
-                "Costa I" -> listOf("Costa 1")
-                "Costa XI" -> listOf("Costa 11")
-                "Costa XII" -> listOf("Costa 12")
-                else -> emptyList()
+            val sceneTargetId = when {
+                entry.id.startsWith("b_") -> entry.id
+                entry.id.startsWith("sub_manubrium") || entry.id.startsWith("sub_corpus") || entry.id.startsWith("sub_xiphoideus") -> "b_sternum"
+                else -> "b_coxae_dx"
             }
             out.add(
                 QuizQuestion(
-                    id = "qt_tiny_$idx",
+                    id = "qt_lat_${entry.id}",
                     category = QuizCategory.BONE_NAMES,
                     mode = QuizMode.TYPE_LATIN,
-                    prompt = "Введи латинську назву малої кістки: «$ukName».",
-                    targetPartId = partId,
+                    prompt = "Введи латинську назву кістки: «${entry.ukName}».",
+                    targetPartId = sceneTargetId,
                     showTargetHighlightedIn3D = true,
                     layerModeFor3D = LayerMode.SKELETON,
-                    explanation = "«$ukName» у латинській анатомічній номенклатурі — $latin.",
-                    hintUk = "Починається на «${latin.take(3)}…» (${latin.length} симв.)",
-                    canonicalLatinAnswer = latin,
-                    acceptedLatinAnswers = expandAcceptedLatin(latin, extra)
+                    explanation = "Офіційна назва за Terminologia Anatomica: ${entry.latinName}. $summary",
+                    hintUk = "${entry.region} · ${entry.hintUk} · починається на «$firstLetters…»",
+                    canonicalLatinAnswer = entry.latinName,
+                    acceptedLatinAnswers = aliases.filter { it.isNotBlank() }.toList()
                 )
             )
         }
@@ -1267,73 +1201,90 @@ object ExpandedQuizBank {
         return out
     }
 
-    // ==================== EXPANDED INTERACTIVE 3D FIND CHALLENGES (ALL 42 BONES + ORGANS + CELLS) ====================
+    // ==================== EXPANDED INTERACTIVE 3D FIND CHALLENGES (ALL 206 BONES + ORGANS + CELLS) ====================
 
-    private fun curated3DFindQuestions(): List<QuizQuestion> = listOf(
-        // BONE_NAMES (3D) — ALL 42 bone ScenePart IDs in the 3D OpenGL skeleton!
-        QuizQuestion("q3d_b1", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Знайди та торкнися СТЕГНОВОЇ кістки (Femur).", "femur", false, LayerMode.SKELETON, explanation = "Стегнова кістка — найдовша та найміцніша кістка тіла.", hintUk = "Верхня частина ноги"),
-        QuizQuestion("q3d_b2", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Обертай скелет і натисни на ЛОБНУ кістку (Os frontale).", "frontal_bone", false, LayerMode.SKELETON, explanation = "Лобна кістка формує лоб та верхній край очниць.", hintUk = "Передня верхня частина черепа"),
-        QuizQuestion("q3d_b3", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Знайди ТІМ'ЯНУ кістку черепа (Os parietale).", "parietal_bone", false, LayerMode.SKELETON, explanation = "Парні тім'яні кістки утворюють склепіння маківки.", hintUk = "Боки та верхівка черепа"),
-        QuizQuestion("q3d_b4", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Оберни череп ззаду і торкнися ПОТИЛИЧНОЇ кістки (Os occipitale).", "occipital_bone", false, LayerMode.SKELETON, explanation = "Потилична кістка захищає мозочок і потиличні частки.", hintUk = "Задня стінка черепа"),
-        QuizQuestion("q3d_b5", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Натисни на СКРОНЕВУ кістку (Os temporale).", "temporal_bone", false, LayerMode.SKELETON, explanation = "Усередині неї містяться слухові кісточки.", hintUk = "Збоку черепа біля вуха"),
-        QuizQuestion("q3d_b6", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Знайди НИЖНЮ ЩЕЛЕПУ (Mandibula).", "mandible", false, LayerMode.SKELETON, explanation = "Єдина рухома кістка черепа людини.", hintUk = "Нижня частина обличчя"),
-        QuizQuestion("q3d_b7", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Торкнися ВЕРХНЬОЇ ЩЕЛЕПИ (Maxilla).", "maxilla", false, LayerMode.SKELETON, explanation = "Утворює основу середини обличчя і верхній зубний ряд.", hintUk = "Між носом і верхніми зубами"),
-        QuizQuestion("q3d_b8", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Знайди ВИЛИЧНУ кістку (Os zygomaticum).", "zygomatic_bone", false, LayerMode.SKELETON, explanation = "Формує виступаючий рельєф щоки.", hintUk = "Збоку під очницею"),
-        QuizQuestion("q3d_b9", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Натисни на ГРУДИНУ (Sternum).", "sternum", false, LayerMode.SKELETON, explanation = "Центральна плоска кістка, що прикриває серце.", hintUk = "Посередині грудної клітки"),
-        QuizQuestion("q3d_b10", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Знайди КЛЮЧИЦЮ (Clavicula).", "clavicle", false, LayerMode.SKELETON, explanation = "S-подібна кістка плечового пояса.", hintUk = "Горизонтально над ребрами"),
-        QuizQuestion("q3d_b11", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Оберни скелет спиною та натисни на ЛОПАТКУ (Scapula).", "scapula", false, LayerMode.SKELETON, explanation = "Плоска трикутна кістка задньої стінки плечового пояса.", hintUk = "Верхня частина спини"),
-        QuizQuestion("q3d_b12", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Знайди ПЛЕЧОВУ кістку (Humerus).", "humerus", false, LayerMode.SKELETON, explanation = "З'єднує плече і ліктьовий суглоб.", hintUk = "Верхня частина руки"),
-        QuizQuestion("q3d_b13", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Торкнися ПРОМЕНЕВОЇ кістки передпліччя (Radius).", "radius", false, LayerMode.SKELETON, explanation = "Лежить із боку великого пальця кисті.", hintUk = "Зовнішня кістка передпліччя"),
-        QuizQuestion("q3d_b14", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Торкнися ЛІКТЬОВОЇ кістки (Ulna).", "ulna", false, LayerMode.SKELETON, explanation = "Лежить із боку мізинця та утворює лікоть.", hintUk = "Внутрішня кістка передпліччя"),
-        QuizQuestion("q3d_b15", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Знайди кістки ЗАП'ЯСТКА (Ossa carpi).", "carpals", false, LayerMode.SKELETON, explanation = "8 дрібних кісток у основі кожної кисті.", hintUk = "Наблизи кисть руки"),
-        QuizQuestion("q3d_b16", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Знайди ТАЗОВУ кістку (Pelvis / Os ilium).", "pelvis", false, LayerMode.SKELETON, explanation = "Масивне кільце, що передає вагу тулуба ногам.", hintUk = "Широкі кістки стегон"),
-        QuizQuestion("q3d_b17", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Натисни на КОЛІННУ ЧАШЕЧКУ (Patella).", "patella", false, LayerMode.SKELETON, explanation = "Найбільша сесамоподібна кістка тіла.", hintUk = "Спереду колінного суглоба"),
-        QuizQuestion("q3d_b18", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Торкнися ВЕЛИКОГОМІЛКОВОЇ кістки (Tibia).", "tibia", false, LayerMode.SKELETON, explanation = "Товста медіальна кістка гомілки.", hintUk = "Внутрішня частина гомілки"),
-        QuizQuestion("q3d_b19", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Знайди тонку МАЛОГОМІЛКОВУ кістку (Fibula).", "fibula", false, LayerMode.SKELETON, explanation = "Лежить із зовнішнього боку гомілки.", hintUk = "Тонка кістка ззовні гомілки"),
-        QuizQuestion("q3d_b20", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Оберни скелет і торкнися КРИЖОВОЇ кістки (Os sacrum).", "sacrum", false, LayerMode.SKELETON, explanation = "5 зрослих хребців ззаду таза.", hintUk = "Нижче поперекового відділу"),
-        QuizQuestion("q3d_b21", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Наблизи череп і знайди КЛИНОПОДІБНУ кістку (Os sphenoidale).", "sphenoid_bone", false, LayerMode.SKELETON, explanation = "Формує центр основи черепа у формі метелика.", hintUk = "Біля скроні та задньої стінки очниці"),
-        QuizQuestion("q3d_b22", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Знайди РЕШІТЧАСТУ кістку (Os ethmoidale).", "ethmoid_bone", false, LayerMode.SKELETON, explanation = "Лежить між очницями у склепінні носової порожнини.", hintUk = "Між очима за переніссям"),
-        QuizQuestion("q3d_b23", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Торкнися НОСОВИХ кісток (Ossa nasalia).", "nasal_bone", false, LayerMode.SKELETON, explanation = "Утворюють спинку та перенісся носа.", hintUk = "Верхня частина носа"),
-        QuizQuestion("q3d_b24", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Знайди групу дрібних лицевих кісток: слізну, піднебінну та леміш (Vomer).", "lacrimal_palatine_vomer", false, LayerMode.SKELETON, explanation = "Формують носову перегородку, внутрішній край очниці й піднебіння.", hintUk = "Усередині носової порожнини й внутрішнього кута ока"),
-        QuizQuestion("q3d_b25", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Торкнися ПІД'ЯЗИКОВОЇ кістки (Os hyoideum).", "hyoid_bone", false, LayerMode.SKELETON, explanation = "Єдина кістка, не з'єднана безпосередньо з іншими кістками.", hintUk = "Під нижньою щелепою на шиї"),
-        QuizQuestion("q3d_b26", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Наблизи вушну ділянку та торкнися СЛУХОВИХ КІСТОЧОК (Malleus, Incus, Stapes).", "ear_ossicles", false, LayerMode.SKELETON, explanation = "Найменші кістки організму всередині скроневої кістки.", hintUk = "Збоку черепа біля слухового ходу"),
-        QuizQuestion("q3d_b27", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Оберни скелет і торкнися АТЛАНТА — першого шийного хребця C1 (Atlas).", "atlas_c1", false, LayerMode.SKELETON, explanation = "Кісткове кільце безпосередньо під черепом.", hintUk = "Верхній край шиї під потилицею"),
-        QuizQuestion("q3d_b28", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Торкнися ОСЬОВОГО хребця C2 (Axis).", "axis_c2", false, LayerMode.SKELETON, explanation = "Дозволяє обертати голову завдяки зубоподібному відростку.", hintUk = "Одразу під атлантом C1"),
-        QuizQuestion("q3d_b29", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Торкнися ШИЙНОГО відділу хребта C3–C7 (Vertebrae cervicales).", "cervical_spine", false, LayerMode.SKELETON, explanation = "Забезпечує рухливість шиї та захищає спинний мозок.", hintUk = "Середина й низ шиї"),
-        QuizQuestion("q3d_b30", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Оберни модель ззаду і торкнися ГРУДНОГО відділу хребта T1–T12.", "thoracic_spine", false, LayerMode.SKELETON, explanation = "До 12 грудних хребців кріпляться ребра.", hintUk = "Між лопатками вздовж спини"),
-        QuizQuestion("q3d_b31", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Знайди ПОПЕРЕКОВИЙ відділ хребта L1–L5 (Vertebrae lumbales).", "lumbar_spine", false, LayerMode.SKELETON, explanation = "Наймасивніші хребці, що несуть вагу тулуба.", hintUk = "Поперек над крижами"),
-        QuizQuestion("q3d_b32", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Знайди КУПРИКОВУ кістку (Os coccygis).", "coccyx", false, LayerMode.SKELETON, explanation = "Нижній кінцевий відділ хребта з 3–5 зрослих хребців.", hintUk = "Самий низ хребта під крижами"),
-        QuizQuestion("q3d_b33", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Натисни на СПРАВЖНІ РЕБРА I–VII (Costae verae).", "ribs_true", false, LayerMode.SKELETON, explanation = "Кріпляться власними хрящами напряму до грудини.", hintUk = "Верхні 7 пар ребер"),
-        QuizQuestion("q3d_b34", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Торкнися НЕСПРАВЖНІХ РЕБЕР VIII–X (Costae spuriae).", "ribs_false", false, LayerMode.SKELETON, explanation = "З'єднуються з грудиною спільно через хрящ VII ребра.", hintUk = "Нижні дугові ребра спереду"),
-        QuizQuestion("q3d_b35", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Оберни скелет збоку/ззаду і натисни на КОЛИВНІ РЕБРА XI–XII (Costae fluctuantes).", "ribs_floating", false, LayerMode.SKELETON, explanation = "Дві найнижчі пари, що закінчуються вільно у м'язах.", hintUk = "Найнижчі короткі ребра ззаду"),
-        QuizQuestion("q3d_b36", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Знайди СІДНИЧНУ кістку таза (Os ischii).", "ischium", false, LayerMode.SKELETON, explanation = "Нижньо-задня частина тазового кільця, на якій ми сидимо.", hintUk = "Нижній задній край таза"),
-        QuizQuestion("q3d_b37", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Натисни на ЛОБКОВУ кістку таза (Os pubis).", "pubis", false, LayerMode.SKELETON, explanation = "Передня нижня частина таза, утворює лобковий симфіз.", hintUk = "Центр низу таза спереду"),
-        QuizQuestion("q3d_b38", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Наблизи кисть і торкнися П'ЯСТКОВИХ кісток (Ossa metacarpi).", "metacarpals", false, LayerMode.SKELETON, explanation = "5 трубчастих кісток, що утворюють каркас долоні.", hintUk = "Середня частина кисті"),
-        QuizQuestion("q3d_b39", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Торкнися ФАЛАНГ ПАЛЬЦІВ КИСТІ (Phalanges manus).", "hand_phalanges", false, LayerMode.SKELETON, explanation = "14 кісточок пальців на кожній руці.", hintUk = "Кінчики пальців рук"),
-        QuizQuestion("q3d_b40", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Наблизи стопу і торкнися кісток ПЕРЕДПЛЕСНА (Ossa tarsi).", "tarsals", false, LayerMode.SKELETON, explanation = "7 кісток кожної стопи, включаючи п'яткову й таранну.", hintUk = "П'ята і верхній відділ стопи"),
-        QuizQuestion("q3d_b41", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Торкнися ПЛЕСНОВИХ кісток стопи (Ossa metatarsi).", "metatarsals", false, LayerMode.SKELETON, explanation = "5 кісток склепіння кожної стопи.", hintUk = "Середня частина стопи"),
-        QuizQuestion("q3d_b42", QuizCategory.BONE_NAMES, QuizMode.FIND_IN_3D, "Знайди ФАЛАНГИ ПАЛЬЦІВ СТОПИ (Phalanges pedis).", "foot_phalanges", false, LayerMode.SKELETON, explanation = "14 кісток пальців на кожній нозі.", hintUk = "Пальці стопи"),
+    private fun curated3DFindQuestions(): List<QuizQuestion> {
+        val out = ArrayList<QuizQuestion>(240)
 
-        // ORGAN_LOCATION (3D)
-        QuizQuestion("q3d_l1", QuizCategory.ORGAN_LOCATION, QuizMode.FIND_IN_3D, "Знайди та торкнися СЕРЦЯ (Cor).", "heart", false, LayerMode.ORGANS, explanation = "Розташоване між легенями трохи ліворуч за грудиною.", hintUk = "Пульсує в центрі грудей"),
-        QuizQuestion("q3d_l2", QuizCategory.ORGAN_LOCATION, QuizMode.FIND_IN_3D, "Торкнися ПЕЧІНКИ (Hepar).", "liver", false, LayerMode.ORGANS, explanation = "Займає праве підребер'я під діафрагмою.", hintUk = "Справа під ребрами"),
-        QuizQuestion("q3d_l3", QuizCategory.ORGAN_LOCATION, QuizMode.FIND_IN_3D, "Оберни модель спиною та торкнися НИРОК (Renes).", "kidneys", false, LayerMode.ORGANS, explanation = "Лежать заочеревинно з боків поперекового хребта.", hintUk = "Поверни модель спиною"),
-        QuizQuestion("q3d_l4", QuizCategory.ORGAN_LOCATION, QuizMode.FIND_IN_3D, "Знайди ШЛУНОК (Gaster).", "stomach", false, LayerMode.ORGANS, explanation = "Лежить ліворуч у верхній частині живота.", hintUk = "Зліва від печінки"),
-        QuizQuestion("q3d_l5", QuizCategory.ORGAN_LOCATION, QuizMode.FIND_IN_3D, "Натисни на ТРАХЕЮ (Trachea).", "trachea", false, LayerMode.ORGANS, explanation = "Іде строго по серединній лінії шиї.", hintUk = "Трубка над легенями"),
-        QuizQuestion("q3d_l6", QuizCategory.ORGAN_LOCATION, QuizMode.FIND_IN_3D, "Знайди ЛЕГЕНІ (Pulmones).", "lungs", false, LayerMode.ORGANS, explanation = "Заповнюють більшу частину грудної порожнини.", hintUk = "Парні органи по боках серця"),
-        QuizQuestion("q3d_l7", QuizCategory.ORGAN_LOCATION, QuizMode.FIND_IN_3D, "Знайди СЕЧОВИЙ МІХУР (Vesica urinaria).", "bladder", false, LayerMode.ORGANS, explanation = "Схований за лобковими кістками малого таза.", hintUk = "Низ тазової порожнини"),
-        QuizQuestion("q3d_l8", QuizCategory.ORGAN_LOCATION, QuizMode.FIND_IN_3D, "Торкнися ГОЛОВНОГО МОЗКУ (Encephalon).", "brain", false, LayerMode.ORGANS, explanation = "Повністю захищений черепною коробкою.", hintUk = "Усередині черепа"),
-        QuizQuestion("q3d_l9", QuizCategory.ORGAN_LOCATION, QuizMode.FIND_IN_3D, "Знайди КИШЕЧНИК (Intestinum).", "intestines", false, LayerMode.ORGANS, explanation = "Займає центр і низ черевної порожнини.", hintUk = "Нижче шлунка"),
+        // 1. ALL 206 individual human bones mapped strictly 1-to-1 to their own 3D ScenePart IDs
+        Full206BonesData.all206Bones.forEach { bone ->
+            out.add(
+                QuizQuestion(
+                    id = "q3d_${bone.id}",
+                    category = QuizCategory.BONE_NAMES,
+                    mode = QuizMode.FIND_IN_3D,
+                    prompt = "Знайди та торкнися в 3D: ${bone.ukName} (${bone.latinName}).",
+                    targetPartId = bone.id,
+                    showTargetHighlightedIn3D = false,
+                    layerModeFor3D = LayerMode.SKELETON,
+                    explanation = "${bone.ukName} (${bone.latinName}) — розділ «${bone.region}». ${bone.hintUk}.",
+                    hintUk = bone.hintUk
+                )
+            )
+        }
 
-        // ORGAN_FUNCTIONS & CELLS (3D)
-        QuizQuestion("q3d_f1", QuizCategory.ORGAN_FUNCTIONS, QuizMode.FIND_IN_3D, "Торкнися органу, що насичує кров киснем і виводить CO₂.", "lungs", false, LayerMode.ORGANS, explanation = "Газообмін відбувається в альвеолах легень.", hintUk = "Парні органи в грудній клітці"),
-        QuizQuestion("q3d_f2", QuizCategory.ORGAN_FUNCTIONS, QuizMode.FIND_IN_3D, "Торкнися органу, що активує вітамін D і фільтрує кров.", "kidneys", false, LayerMode.ORGANS, explanation = "Нирки підтримують чистоту крові та міцність кісток.", hintUk = "Оберни модель ззаду"),
-        QuizQuestion("q3d_f3", QuizCategory.ORGAN_FUNCTIONS, QuizMode.FIND_IN_3D, "Торкнися органу, який виробляє жовч і очищає кров від токсинів.", "liver", false, LayerMode.ORGANS, explanation = "Печінка — головна біохімічна лабораторія організму.", hintUk = "Праве підребер'я"),
-        QuizQuestion("q3d_f4", QuizCategory.ORGAN_FUNCTIONS, QuizMode.FIND_IN_3D, "У 3D-клітині натисни на «командний центр» із ДНК.", "cell_nucleus", false, LayerMode.CELL, explanation = "Ядро зберігає генетичний код.", hintUk = "Велика сфера в центрі клітини"),
-        QuizQuestion("q3d_f5", QuizCategory.ORGAN_FUNCTIONS, QuizMode.FIND_IN_3D, "Знайди в 3D-клітині «електростанції» АТФ (Мітохондрії).", "cell_mitochondria", false, LayerMode.CELL, explanation = "Виробляють енергію клітинного дихання.", hintUk = "Овальні структури з гребенями"),
-        QuizQuestion("q3d_f6", QuizCategory.ORGAN_FUNCTIONS, QuizMode.FIND_IN_3D, "Торкнися структури, яка пакує білки у везикули (Апарат Гольджі).", "cell_golgi", false, LayerMode.CELL, explanation = "Сплющені цистерни поруч із ЕПС.", hintUk = "Шаруваті дуги біля центру"),
-        QuizQuestion("q3d_f7", QuizCategory.ORGAN_FUNCTIONS, QuizMode.FIND_IN_3D, "Знайди в 3D-клітині шорстку ЕПС навколо ядра.", "cell_er", false, LayerMode.CELL, explanation = "Синтезує мембранні та секреторні білки.", hintUk = "Мембранні канали біля ядра"),
-        QuizQuestion("q3d_f8", QuizCategory.ORGAN_FUNCTIONS, QuizMode.FIND_IN_3D, "Знайди органели перетравлення відходів (Лізосоми).", "cell_lysosomes", false, LayerMode.CELL, explanation = "Містять ферменти гідролази.", hintUk = "Округлі пухирці в цитоплазмі"),
-        QuizQuestion("q3d_f9", QuizCategory.ORGAN_FUNCTIONS, QuizMode.FIND_IN_3D, "Торкнися найміцнішого сухожилля гомілки (Ахіллове сухожилля).", "conn_achilles", false, LayerMode.ALL, explanation = "З'єднує литковий м'яз із п'ятковою кісткою.", hintUk = "Позаду гомілковостопного суглоба")
-    )
+        // Pelvic anatomical landmarks mapped to the individual fused Os coxae bones
+        out.add(
+            QuizQuestion(
+                "q3d_sub_ischium",
+                QuizCategory.BONE_NAMES,
+                QuizMode.FIND_IN_3D,
+                "Знайди та торкнися правої ТАЗОВОЇ кістки в ділянці сідничного горба (Os coxae dextrum).",
+                "b_coxae_dx",
+                false,
+                LayerMode.SKELETON,
+                explanation = "Сіднична частина входить до складу зрощеної правої тазової кістки (Os coxae dextrum).",
+                hintUk = "Права сторона таза, нижній задній край"
+            )
+        )
+        out.add(
+            QuizQuestion(
+                "q3d_sub_pubis",
+                QuizCategory.BONE_NAMES,
+                QuizMode.FIND_IN_3D,
+                "Знайди та торкнися лівої ТАЗОВОЇ кістки в ділянці лобкового симфізу (Os coxae sinistrum).",
+                "b_coxae_sin",
+                false,
+                LayerMode.SKELETON,
+                explanation = "Лобкова частина входить до складу зрощеної лівої тазової кістки (Os coxae sinistrum).",
+                hintUk = "Ліва сторона таза спереду знизу"
+            )
+        )
+
+        // 2. ORGAN_LOCATION (3D)
+        out.addAll(
+            listOf(
+                QuizQuestion("q3d_l1", QuizCategory.ORGAN_LOCATION, QuizMode.FIND_IN_3D, "Знайди та торкнися СЕРЦЯ (Cor).", "heart", false, LayerMode.ORGANS, explanation = "Розташоване між легенями трохи ліворуч за грудиною.", hintUk = "Пульсує в центрі грудей"),
+                QuizQuestion("q3d_l2", QuizCategory.ORGAN_LOCATION, QuizMode.FIND_IN_3D, "Торкнися ПЕЧІНКИ (Hepar).", "liver", false, LayerMode.ORGANS, explanation = "Займає праве підребер'я під діафрагмою.", hintUk = "Справа під ребрами"),
+                QuizQuestion("q3d_l3", QuizCategory.ORGAN_LOCATION, QuizMode.FIND_IN_3D, "Оберни модель спиною та торкнися НИРОК (Renes).", "kidneys", false, LayerMode.ORGANS, explanation = "Лежать заочеревинно з боків поперекового хребта.", hintUk = "Поверни модель спиною"),
+                QuizQuestion("q3d_l4", QuizCategory.ORGAN_LOCATION, QuizMode.FIND_IN_3D, "Знайди ШЛУНОК (Gaster).", "stomach", false, LayerMode.ORGANS, explanation = "Лежить ліворуч у верхній частині живота.", hintUk = "Зліва від печінки"),
+                QuizQuestion("q3d_l5", QuizCategory.ORGAN_LOCATION, QuizMode.FIND_IN_3D, "Натисни на ТРАХЕЮ (Trachea).", "trachea", false, LayerMode.ORGANS, explanation = "Іде строго по серединній лінії шиї.", hintUk = "Трубка над легенями"),
+                QuizQuestion("q3d_l6", QuizCategory.ORGAN_LOCATION, QuizMode.FIND_IN_3D, "Знайди ЛЕГЕНІ (Pulmones).", "lungs", false, LayerMode.ORGANS, explanation = "Заповнюють більшу частину грудної порожнини.", hintUk = "Парні органи по боках серця"),
+                QuizQuestion("q3d_l7", QuizCategory.ORGAN_LOCATION, QuizMode.FIND_IN_3D, "Знайди СЕЧОВИЙ МІХУР (Vesica urinaria).", "bladder", false, LayerMode.ORGANS, explanation = "Схований за лобковими кістками малого таза.", hintUk = "Низ тазової порожнини"),
+                QuizQuestion("q3d_l8", QuizCategory.ORGAN_LOCATION, QuizMode.FIND_IN_3D, "Торкнися ГОЛОВНОГО МОЗКУ (Encephalon).", "brain", false, LayerMode.ORGANS, explanation = "Повністю захищений черепною коробкою.", hintUk = "Усередині черепа"),
+                QuizQuestion("q3d_l9", QuizCategory.ORGAN_LOCATION, QuizMode.FIND_IN_3D, "Знайди КИШЕЧНИК (Intestinum).", "intestines", false, LayerMode.ORGANS, explanation = "Займає центр і низ черевної порожнини.", hintUk = "Нижче шлунка")
+            )
+        )
+
+        // 3. ORGAN_FUNCTIONS, CONNECTIVE TISSUES & EXPANDED 3D CELL ORGANELLES
+        out.addAll(
+            listOf(
+                QuizQuestion("q3d_f1", QuizCategory.ORGAN_FUNCTIONS, QuizMode.FIND_IN_3D, "Торкнися органу, що насичує кров киснем і виводить CO₂.", "lungs", false, LayerMode.ORGANS, explanation = "Газообмін відбувається в альвеолах легень.", hintUk = "Парні органи в грудній клітці"),
+                QuizQuestion("q3d_f2", QuizCategory.ORGAN_FUNCTIONS, QuizMode.FIND_IN_3D, "Торкнися органу, що активує вітамін D і фільтрує кров.", "kidneys", false, LayerMode.ORGANS, explanation = "Нирки підтримують чистоту крові та міцність кісток.", hintUk = "Оберни модель ззаду"),
+                QuizQuestion("q3d_f3", QuizCategory.ORGAN_FUNCTIONS, QuizMode.FIND_IN_3D, "Торкнися органу, який виробляє жовч і очищає кров від токсинів.", "liver", false, LayerMode.ORGANS, explanation = "Печінка — головна біохімічна лабораторія організму.", hintUk = "Праве підребер'я"),
+                QuizQuestion("q3d_f4", QuizCategory.ORGAN_FUNCTIONS, QuizMode.FIND_IN_3D, "У 3D-клітині натисни на «командний центр» із ДНК (Ядро).", "cell_nucleus", false, LayerMode.CELL, explanation = "Ядро зберігає генетичний код.", hintUk = "Велика фіолетова сфера в центрі клітини"),
+                QuizQuestion("q3d_f5", QuizCategory.ORGAN_FUNCTIONS, QuizMode.FIND_IN_3D, "Знайди в 3D-клітині «електростанції» АТФ (Мітохондрії).", "cell_mitochondria", false, LayerMode.CELL, explanation = "Виробляють енергію клітинного дихання.", hintUk = "Овальні структури з гребенями"),
+                QuizQuestion("q3d_f6", QuizCategory.ORGAN_FUNCTIONS, QuizMode.FIND_IN_3D, "Торкнися структури, яка пакує білки у везикули (Апарат Гольджі).", "cell_golgi", false, LayerMode.CELL, explanation = "Сплющені цистерни поруч із ЕПС.", hintUk = "Шаруваті дуги біля центру"),
+                QuizQuestion("q3d_f7", QuizCategory.ORGAN_FUNCTIONS, QuizMode.FIND_IN_3D, "Знайди в 3D-клітині шорстку ЕПС навколо ядра.", "cell_er", false, LayerMode.CELL, explanation = "Синтезує мембранні та секреторні білки.", hintUk = "Мембранні канали біля ядра"),
+                QuizQuestion("q3d_f8", QuizCategory.ORGAN_FUNCTIONS, QuizMode.FIND_IN_3D, "Знайди органели перетравлення відходів (Лізосоми).", "cell_lysosomes", false, LayerMode.CELL, explanation = "Містять ферменти гідролази при кислому pH.", hintUk = "Зеленуваті пухирці в цитоплазмі"),
+                QuizQuestion("q3d_f9", QuizCategory.ORGAN_FUNCTIONS, QuizMode.FIND_IN_3D, "Торкнися найміцнішого сухожилля гомілки (Ахіллове сухожилля).", "conn_achilles", false, LayerMode.ALL, explanation = "З'єднує литковий м'яз із п'ятковою кісткою.", hintUk = "Позаду гомілковостопного суглоба"),
+                QuizQuestion("q3d_f10", QuizCategory.ORGAN_FUNCTIONS, QuizMode.FIND_IN_3D, "У 3D-клітині знайди ПЕРОКСИСОМИ (знешкоджують перекис водню).", "cell_peroxisomes", false, LayerMode.CELL, explanation = "Пероксисоми містять каталазу для розщеплення H₂O₂ і довгих жирних кислот.", hintUk = "Оранжеві кулясті органели в цитоплазмі"),
+                QuizQuestion("q3d_f11", QuizCategory.ORGAN_FUNCTIONS, QuizMode.FIND_IN_3D, "У 3D-клітині знайди ГЛАДКУ ЕПС (синтез ліпідів і депо кальцію).", "cell_smooth_er", false, LayerMode.CELL, explanation = "Гладка ЕПС не має рибосом і відповідає за ліпіди й детоксикацію.", hintUk = "Сині гладкі трубочки позаду/внизу шорсткої ЕПС"),
+                QuizQuestion("q3d_f12", QuizCategory.ORGAN_FUNCTIONS, QuizMode.FIND_IN_3D, "Знайди в 3D-клітині СЕКРЕТОРНІ ВЕЗИКУЛИ біля апарату Гольджі.", "cell_vesicles", false, LayerMode.CELL, explanation = "Перевозять білки, гормони та нейромедіатори до клітинної мембрани.", hintUk = "Малі бірюзові кульки біля краю Гольджі"),
+                QuizQuestion("q3d_f13", QuizCategory.ORGAN_FUNCTIONS, QuizMode.FIND_IN_3D, "Знайди в 3D-клітині ЦЕНТРОСОМУ (центріолі поділу).", "cell_centrosome", false, LayerMode.CELL, explanation = "Організує веретено поділу та мікротрубочки цитоскелета.", hintUk = "Пара перпендикулярних золотистих циліндрів")
+            )
+        )
+
+        return out
+    }
 }

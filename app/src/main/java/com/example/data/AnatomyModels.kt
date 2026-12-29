@@ -42,6 +42,30 @@ data class CameraTarget(
     val distance: Float = 4.6f
 )
 
+data class PartInteractionDetail(
+    val targetName: String,
+    val targetPartId: String? = null,
+    val relationType: String,
+    val description: String
+)
+
+data class TissueInfo(
+    val id: String,
+    val nameUk: String,
+    val nameLat: String,
+    val groupUk: String,
+    val summary: String,
+    val structure: String,
+    val cells: List<String>,
+    val matrix: String,
+    val functions: List<String>,
+    val locations: List<String>,
+    val regeneration: String,
+    val relatedPartIds: List<String> = emptyList(),
+    val accentHex: Long = 0xFF38BDF8,
+    @DrawableRes val bannerRes: Int? = null
+)
+
 data class AnatomyPart(
     val id: String,
     val nameUk: String,
@@ -58,7 +82,10 @@ data class AnatomyPart(
     val relatedPartIds: List<String> = emptyList(),
     val accentColorHex: Long = 0xFF38BDF8,
     @DrawableRes val illustrationRes: Int? = null,
-    val boneCount: Int = 0
+    val boneCount: Int = 0,
+    val tissueType: String = "",
+    val tissueDetails: String = "",
+    val detailedInteractions: List<PartInteractionDetail> = emptyList()
 )
 
 data class SystemInteraction(

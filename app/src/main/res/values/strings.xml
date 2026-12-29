@@ -64,4 +64,6 @@
     <string name="section_sub_bones_latin">Усі малі кістки (лат.)</string>
     <string name="label_poster_mode">Плакат</string>
     <string name="hint_latin_tap">Торкніться латинського підпису або кістки</string>
+    <string name="section_tissue_details">Тканинна будова</string>
+    <string name="tab_tissues">Тканини</string>
 </resources>

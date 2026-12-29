@@ -18,7 +18,7 @@ object AnatomyRepository {
         distance = 3.2f
     )
 
-    val parts: List<AnatomyPart> = listOf(
+    private val baseParts: List<AnatomyPart> = listOf(
         // ==================== BONES (206 TOTAL: 58 here + 148 in ExtendedAnatomyData) ====================
         AnatomyPart(
             id = "mandible",
@@ -1032,7 +1032,11 @@ object AnatomyRepository {
             accentColorHex = 0xFF38BDF8,
             illustrationRes = R.drawable.img_bone_micro
         )
-    ) + ExtendedAnatomyData.extraBones + ExtendedAnatomyData.connectiveTissues + ExtendedAnatomyData.extraCellOrganelles
+    ) + ExtendedAnatomyData.extraBones + ExtendedAnatomyData.connectiveTissues + ExtendedAnatomyData.extraCellOrganelles + RichHistologyAndCellsData.extraDetailedCells
+
+    val parts: List<AnatomyPart> = RichHistologyAndCellsData.enrichAllParts(baseParts)
+
+    val tissues: List<TissueInfo> = RichHistologyAndCellsData.detailedTissues
 
     val interactions: List<SystemInteraction> = listOf(
         SystemInteraction(
@@ -1144,7 +1148,7 @@ object AnatomyRepository {
             focusCamera = DEFAULT_CELL_CAMERA,
             bannerRes = R.drawable.img_cell_banner
         )
-    )
+    ) + RichHistologyAndCellsData.extraSystemInteractions
 
     val quizQuestions: List<QuizQuestion> = listOf(
         // ==================== BONE NAMES (CLASSIC + 3D) ====================
@@ -1431,19 +1435,19 @@ object AnatomyRepository {
             id = "q_3d_1",
             category = QuizCategory.BONE_NAMES,
             mode = QuizMode.FIND_IN_3D,
-            prompt = "Знайди та торкнися на 3D-скелеті СТЕГНОВОЇ кістки (Femur).",
-            targetPartId = "femur",
+            prompt = "Знайди та торкнися на 3D-скелеті правої СТЕГНОВОЇ кістки (Femur dextrum).",
+            targetPartId = "b_femur_dx",
             showTargetHighlightedIn3D = false,
             layerModeFor3D = LayerMode.SKELETON,
             explanation = "Стегнова кістка — найдовша й найміцніша кістка людини, розташована між тазом і коліном.",
-            hintUk = "Подивися на верхню частину ноги"
+            hintUk = "Подивися на верхню частину правої ноги"
         ),
         QuizQuestion(
             id = "q_3d_2",
             category = QuizCategory.BONE_NAMES,
             mode = QuizMode.FIND_IN_3D,
             prompt = "Обертай скелет і натисни на ЛОБНУ кістку черепа (Os frontale).",
-            targetPartId = "frontal_bone",
+            targetPartId = "b_frontale",
             showTargetHighlightedIn3D = false,
             layerModeFor3D = LayerMode.SKELETON,
             explanation = "Лобна кістка формує лоб, верхній край очниць і захищає лобні частки головного мозку.",
@@ -1454,7 +1458,7 @@ object AnatomyRepository {
             category = QuizCategory.BONE_NAMES,
             mode = QuizMode.FIND_IN_3D,
             prompt = "Знайди та торкнися на моделі ГРУДИНИ (Sternum).",
-            targetPartId = "sternum",
+            targetPartId = "b_sternum",
             showTargetHighlightedIn3D = false,
             layerModeFor3D = LayerMode.SKELETON,
             explanation = "Грудина — плоска кістка в самому центрі грудної клітки, що прикриває серце.",
@@ -1528,7 +1532,98 @@ object AnatomyRepository {
         }
     }
 
-    fun findPart(id: String?): AnatomyPart? = id?.let { target -> parts.firstOrNull { it.id == target } }
+    private val partsById: Map<String, AnatomyPart> by lazy {
+        parts.associateBy { it.id }
+    }
+
+    private val individualBoneIdsByGroup: Map<String, List<String>> by lazy {
+        Full206BonesData.all206Bones
+            .groupBy({ it.targetPartId }, { it.id })
+    }
+
+    private fun sideAwareCamera(base: CameraTarget, boneId: String): CameraTarget {
+        val isDx = boneId.endsWith("_dx")
+        val isSin = boneId.endsWith("_sin")
+        if (!isDx && !isSin) return base
+        val sign = if (isDx) -1f else 1f
+        val absX = kotlin.math.abs(base.target.x).coerceAtLeast(
+            when {
+                boneId.contains("femur") || boneId.contains("tibia") || boneId.contains("patella") -> 0.16f
+                boneId.contains("fibula") -> 0.22f
+                boneId.contains("coxae") -> 0.16f
+                boneId.contains("humerus") -> 0.39f
+                boneId.contains("radius") -> 0.49f
+                boneId.contains("ulna") -> 0.44f
+                boneId.contains("rib_") -> 0.24f
+                boneId.contains("clavicula") -> 0.20f
+                boneId.contains("scapula") -> 0.23f
+                boneId.contains("carpal") || boneId.contains("metacarpal") || boneId.contains("h_ph_") -> 0.50f
+                boneId.contains("tarsal") || boneId.contains("metatarsal") || boneId.contains("f_ph_") -> 0.16f
+                else -> kotlin.math.abs(base.target.x)
+            }
+        )
+        val absYaw = kotlin.math.abs(base.yaw).coerceAtLeast(18f)
+        return base.copy(
+            target = base.target.copy(x = sign * absX),
+            yaw = if (base.yaw == 0f) 0f else sign * absYaw
+        )
+    }
+
+    val individualBonePartsById: Map<String, AnatomyPart> by lazy {
+        Full206BonesData.all206Bones.associate { bone ->
+            val parent = partsById[bone.targetPartId]
+                ?: partsById["pelvis"]
+                ?: parts.first()
+            val cam = sideAwareCamera(parent.focusCamera, bone.id)
+            bone.id to AnatomyPart(
+                id = bone.id,
+                nameUk = bone.ukName,
+                nameLat = bone.latinName,
+                category = AnatomyCategory.BONE,
+                region = bone.region,
+                shortSummary = bone.hintUk,
+                description = "${bone.ukName} (${bone.latinName}) — окрема анатомічна кістка скелета людини (усього 206 кісток). ${parent.description}",
+                functions = parent.functions,
+                interactions = parent.interactions,
+                cellStructure = parent.cellStructure,
+                interestingFact = parent.interestingFact,
+                focusCamera = cam,
+                relatedPartIds = parent.relatedPartIds,
+                accentColorHex = parent.accentColorHex,
+                illustrationRes = parent.illustrationRes,
+                boneCount = 1,
+                tissueType = parent.tissueType,
+                tissueDetails = parent.tissueDetails,
+                detailedInteractions = parent.detailedInteractions
+            )
+        }
+    }
+
+    /** Returns individual b_* mesh IDs corresponding to a grouped bone ID (or singleton if already individual). */
+    fun expandBoneGroupToIndividualIds(partId: String): Set<String> {
+        val fromGroup = individualBoneIdsByGroup[partId]
+        if (!fromGroup.isNullOrEmpty()) return fromGroup.toSet()
+        if (partId == "ischium" || partId == "pubis") return setOf("b_coxae_dx", "b_coxae_sin")
+        return emptySet()
+    }
+
+    /** Expands any grouped bone IDs in [ids] to their individual 3D bone ScenePart IDs for highlighting. */
+    fun expandPartIdsForHighlight(ids: Set<String>): Set<String> {
+        val out = LinkedHashSet<String>(ids.size * 2)
+        for (id in ids) {
+            val expanded = expandBoneGroupToIndividualIds(id)
+            if (expanded.isNotEmpty()) {
+                out.addAll(expanded)
+            } else {
+                out.add(id)
+            }
+        }
+        return out
+    }
+
+    fun findPart(id: String?): AnatomyPart? = id?.let { target ->
+        partsById[target] ?: individualBonePartsById[target]
+    }
 
     fun partsByCategory(category: AnatomyCategory?): List<AnatomyPart> =
         if (category == null) parts else parts.filter { it.category == category }

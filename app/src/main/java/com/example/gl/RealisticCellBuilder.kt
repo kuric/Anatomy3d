@@ -19,12 +19,16 @@ import kotlin.math.sin
 object RealisticCellBuilder {
 
     fun buildCellScene(): List<ScenePart> = listOf(
+        buildNucleolus(),
         buildNucleus(),
         buildER(),
+        buildSmoothER(),
         buildGolgi(),
+        buildSecretoryVesicles(),
         buildMitochondria(),
         buildRibosomes(),
         buildLysosomes(),
+        buildPeroxisomes(),
         buildCentrosome(),
         buildCytoskeleton(),
         buildMembraneChannels(),
@@ -126,9 +130,24 @@ object RealisticCellBuilder {
             category = AnatomyCategory.CELL,
             mesh = MeshBuilder.merge(meshes),
             r = 0.62f, g = 0.42f, b = 0.96f,
+            alpha = 0.72f,
             shininess = 50f, specularStrength = 0.46f, rimStrength = 0.78f,
             pickShapes = listOf(PickShape.Sphere(Vec3(0f, 0.02f, 0f), 0.34f)),
-            pivot = Vec3(0f, 0.02f, 0f)
+            pivot = Vec3(0f, 0.02f, 0f),
+            isTranslucentByDefault = true
+        )
+    }
+
+    private fun buildNucleolus(): ScenePart {
+        val core = MeshBuilder.ellipsoid(Vec3(0.02f, 0.03f, 0.02f), 0.13f, 0.12f, 0.12f, 14, 16)
+        return ScenePart(
+            partId = "cell_nucleolus",
+            category = AnatomyCategory.CELL,
+            mesh = MeshBuilder.merge(listOf(core)),
+            r = 0.88f, g = 0.46f, b = 0.98f,
+            shininess = 64f, specularStrength = 0.56f, rimStrength = 0.86f,
+            pickShapes = listOf(PickShape.Sphere(Vec3(0.02f, 0.03f, 0.02f), 0.15f)),
+            pivot = Vec3(0.02f, 0.03f, 0.02f)
         )
     }
 
@@ -330,6 +349,68 @@ object RealisticCellBuilder {
             pickShapes = listOf(PickShape.Capsule(Vec3(-0.6f, 0.4f, 0.1f), Vec3(0.6f, -0.3f, 0.2f), 0.06f)),
             pivot = Vec3(0f, 0.08f, 0f),
             isTranslucentByDefault = true
+        )
+    }
+
+    private fun buildSmoothER(): ScenePart {
+        val meshes = ArrayList<RawMesh>()
+        val branches = listOf(
+            MeshBuilder.bezierCurve(Vec3(-0.36f, -0.18f, -0.10f), Vec3(-0.48f, -0.26f, -0.24f), Vec3(-0.32f, -0.36f, -0.32f), Vec3(-0.18f, -0.28f, -0.28f), 10),
+            MeshBuilder.bezierCurve(Vec3(-0.42f, -0.24f, -0.18f), Vec3(-0.56f, -0.16f, -0.26f), Vec3(-0.54f, -0.02f, -0.34f), Vec3(-0.40f, 0.06f, -0.32f), 10),
+            MeshBuilder.bezierCurve(Vec3(-0.28f, -0.32f, -0.22f), Vec3(-0.22f, -0.44f, -0.14f), Vec3(-0.36f, -0.48f, -0.06f), Vec3(-0.46f, -0.36f, -0.08f), 10)
+        )
+        for (pts in branches) {
+            meshes.add(MeshBuilder.sweptTube(pts, List(pts.size) { 0.028f }, radialSegs = 8))
+        }
+        return ScenePart(
+            partId = "cell_smooth_er",
+            category = AnatomyCategory.CELL,
+            mesh = MeshBuilder.merge(meshes),
+            r = 0.38f, g = 0.64f, b = 0.98f,
+            shininess = 46f, specularStrength = 0.44f, rimStrength = 0.72f,
+            pickShapes = listOf(
+                PickShape.Sphere(Vec3(-0.38f, -0.28f, -0.22f), 0.22f)
+            ),
+            pivot = Vec3(-0.38f, -0.28f, -0.22f)
+        )
+    }
+
+    private fun buildPeroxisomes(): ScenePart {
+        val centers = listOf(
+            Vec3(0.42f, -0.12f, 0.36f),
+            Vec3(0.54f, -0.24f, -0.14f),
+            Vec3(0.28f, 0.46f, -0.38f),
+            Vec3(-0.16f, 0.56f, 0.28f)
+        )
+        val meshes = centers.map { MeshBuilder.ellipsoid(it, 0.056f, 0.056f, 0.056f, 10, 12) }
+        return ScenePart(
+            partId = "cell_peroxisomes",
+            category = AnatomyCategory.CELL,
+            mesh = MeshBuilder.merge(meshes),
+            r = 0.98f, g = 0.58f, b = 0.22f,
+            shininess = 58f, specularStrength = 0.50f, rimStrength = 0.76f,
+            pickShapes = centers.map { PickShape.Sphere(it, 0.095f) },
+            pivot = Vec3(0.42f, -0.12f, 0.36f)
+        )
+    }
+
+    private fun buildSecretoryVesicles(): ScenePart {
+        val centers = listOf(
+            Vec3(0.48f, -0.28f, 0.36f),
+            Vec3(0.56f, -0.18f, 0.44f),
+            Vec3(0.62f, -0.32f, 0.28f),
+            Vec3(0.38f, -0.38f, 0.48f),
+            Vec3(0.52f, -0.08f, 0.52f)
+        )
+        val meshes = centers.map { MeshBuilder.ellipsoid(it, 0.036f, 0.036f, 0.036f, 10, 12) }
+        return ScenePart(
+            partId = "cell_vesicles",
+            category = AnatomyCategory.CELL,
+            mesh = MeshBuilder.merge(meshes),
+            r = 0.24f, g = 0.92f, b = 0.84f,
+            shininess = 62f, specularStrength = 0.56f, rimStrength = 0.82f,
+            pickShapes = centers.map { PickShape.Sphere(it, 0.075f) },
+            pivot = Vec3(0.48f, -0.28f, 0.36f)
         )
     }
 }

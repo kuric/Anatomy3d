@@ -214,12 +214,29 @@ fun CatalogScreen(
             ) {
                 if (selectedCategory == AnatomyCategory.CELL && searchQuery.isBlank()) {
                     item(key = "cell_banner_header") {
-                        AtlasArtwork(
-                            resId = R.drawable.img_cell_banner,
-                            contentDescription = "Будова клітини людини",
-                            aspectRatioValue = 16f / 9f,
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.padding(bottom = 6.dp)
-                        )
+                        ) {
+                            AtlasArtwork(
+                                resId = R.drawable.img_cell_banner,
+                                contentDescription = "Будова клітини людини",
+                                aspectRatioValue = 16f / 9f
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = AtlasCyan.copy(alpha = 0.12f),
+                                border = BorderStroke(1.dp, AtlasCyan.copy(alpha = 0.35f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "У каталозі ${filteredParts.size} органел і спеціалізованих клітин людини",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = AtlasCyan,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                                )
+                            }
+                        }
                     }
                 } else if (selectedCategory == AnatomyCategory.BONE && searchQuery.isBlank()) {
                     item(key = "bone_banner_header") {
@@ -249,12 +266,29 @@ fun CatalogScreen(
                     }
                 } else if (selectedCategory == AnatomyCategory.CONNECTIVE && searchQuery.isBlank()) {
                     item(key = "connective_banner_header") {
-                        AtlasArtwork(
-                            resId = R.drawable.img_connective_tissue,
-                            contentDescription = "Структури сполучної тканини",
-                            aspectRatioValue = 16f / 9f,
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.padding(bottom = 6.dp)
-                        )
+                        ) {
+                            AtlasArtwork(
+                                resId = R.drawable.img_connective_tissue,
+                                contentDescription = "Структури сполучної тканини",
+                                aspectRatioValue = 16f / 9f
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = AtlasCyan.copy(alpha = 0.12f),
+                                border = BorderStroke(1.dp, AtlasCyan.copy(alpha = 0.35f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "Усі ${AnatomyRepository.tissues.size} типів тканин із гістологією — у вкладці «Взаємодії → Тканини»",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = AtlasCyan,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -358,6 +392,15 @@ private fun CatalogPartRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (part.tissueType.isNotBlank()) {
+                    Text(
+                        text = part.tissueType,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AtlasCyan.copy(alpha = 0.8f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 val subLatin = remember(part.id) { BoneLabelRegistry.subBonesLatinFor(part.id) }
                 if (subLatin.isNotEmpty()) {
                     Text(

@@ -50,6 +50,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -62,6 +63,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -135,105 +137,114 @@ fun Atlas3DScreen(
         BackHandler { onClearSelection() }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
-        // 1. Full-bleed OpenGL ES 3D Viewport
-        AnatomyGLView(
-            modifier = Modifier
-                .fillMaxSize()
-                .testTag("gl_anatomy_viewport"),
-            layerMode = state.layerMode,
-            toolMode = state.toolMode,
-            boneXrayAlpha = state.boneXrayAlpha,
-            showSkeleton = state.showSkeleton,
-            showMuscles = state.showMuscles,
-            showConnective = state.showConnective,
-            showOrgans = state.showOrgans,
-            muscleAlpha = state.muscleAlpha,
-            connectiveAlpha = state.connectiveAlpha,
-            organsAlpha = state.organsAlpha,
-            isolatedOrganIds = state.isolatedOrganIds,
-            selectedPartId = state.selectedPartId,
-            hoveredPartId = state.hoveredPartId,
-            highlightedPartIds = state.highlightedPartIds,
-            isIsolated = state.isIsolated,
-            autoRotate = state.autoRotate,
-            showBoneLabels = state.showBoneLabels,
-            lightPosterMode = state.lightPosterMode,
-            cameraCommand = state.cameraCommand,
-            onPartSelected = onPartSelected,
-            onPartHovered = onPartHovered,
-            onPartDoubleTapped = onPartDoubleTapped
-        )
+    val isPosterLight = state.lightPosterMode && state.layerMode != LayerMode.CELL
+    val menuBg = if (isPosterLight) Color(0xFFF6EFE1) else AtlasSurfaceElevated
+    val menuBorder = if (isPosterLight) Color(0xFFCBBBA2) else AtlasGlassBorder
+    val dockBg = if (isPosterLight) Color(0xF0FFFDF7) else AtlasGlass
+    val dockBorder = if (isPosterLight) Color(0xFF94836E) else AtlasGlassBorder
 
-        // 2. Top Overlay Header + Layer Selector Chips
-        Column(
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(if (isPosterLight) Color(0xFFEDE3D1) else AtlasObsidian)
+            .statusBarsPadding()
+    ) {
+        // 1. Dedicated Top Menu Bar (strictly above the 3D viewport)
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .testTag("top_menu_bar"),
+            color = menuBg,
+            tonalElevation = 2.dp
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                val isPosterLight = state.lightPosterMode && state.layerMode != LayerMode.CELL
-                val dockBg = if (isPosterLight) Color(0xF0FFFDF7) else AtlasGlass
-                val dockBorder = if (isPosterLight) Color(0xFF94836E) else AtlasGlassBorder
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = if (isPosterLight) Color(0xFF141B24) else AtlasTextPrimary
-                    )
-                    Text(
-                        text = when {
-                            state.activeInteractionTitle != null -> state.activeInteractionTitle
-                            state.hasActiveOrganIsolation -> "Ізольовано органів: ${state.isolatedOrganIds.size}"
-                            state.layerMode == LayerMode.CELL -> stringResource(R.string.hint_cell_gesture)
-                            state.showBoneLabels && state.showSkeleton -> stringResource(R.string.hint_latin_tap)
-                            else -> stringResource(R.string.hint_gesture)
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = when {
-                            state.activeInteractionTitle != null || state.hasActiveOrganIsolation -> {
-                                if (isPosterLight) Color(0xFF0F766E) else AtlasCellTeal
-                            }
-                            isPosterLight -> Color(0xFF334155)
-                            else -> AtlasTextSecondary
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                // Clear active interaction / organ isolation badge
-                if (state.activeInteractionTitle != null || state.hasActiveOrganIsolation) {
-                    GlassSurface(
-                        shape = CircleShape,
-                        color = dockBg,
-                        borderColor = dockBorder
-                    ) {
-                        IconButton(
-                            onClick = {
-                                onClearOrganIsolation()
-                                onClearSelection()
-                            },
-                            modifier = Modifier.testTag("clear_interaction_button")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Close,
-                                contentDescription = stringResource(R.string.action_show_all),
-                                tint = if (isPosterLight) Color(0xFF141B24) else AtlasTextPrimary,
-                                modifier = Modifier.size(20.dp)
+                            Text(
+                                text = stringResource(R.string.app_name),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isPosterLight) Color(0xFF141B24) else AtlasTextPrimary
                             )
+                            if (state.layerMode != LayerMode.CELL && state.showSkeleton) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (isPosterLight) Color(0xFF1E3A5F).copy(alpha = 0.12f) else AtlasCyan.copy(alpha = 0.16f),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (isPosterLight) Color(0xFF1E3A5F).copy(alpha = 0.35f) else AtlasCyan.copy(alpha = 0.45f)
+                                    ),
+                                    modifier = Modifier.testTag("bone_count_badge")
+                                ) {
+                                    Text(
+                                        text = "206 кісток",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isPosterLight) Color(0xFF1E3A5F) else AtlasCyan,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = when {
+                                state.activeInteractionTitle != null -> state.activeInteractionTitle
+                                state.hasActiveOrganIsolation -> "Ізольовано органів: ${state.isolatedOrganIds.size}"
+                                state.layerMode == LayerMode.CELL -> stringResource(R.string.hint_cell_gesture)
+                                state.showBoneLabels && state.showSkeleton -> stringResource(R.string.hint_latin_tap)
+                                else -> stringResource(R.string.hint_gesture)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = when {
+                                state.activeInteractionTitle != null || state.hasActiveOrganIsolation -> {
+                                    if (isPosterLight) Color(0xFF0F766E) else AtlasCellTeal
+                                }
+                                isPosterLight -> Color(0xFF334155)
+                                else -> AtlasTextSecondary
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    // Clear active interaction / organ isolation badge
+                    if (state.activeInteractionTitle != null || state.hasActiveOrganIsolation) {
+                        GlassSurface(
+                            shape = CircleShape,
+                            color = dockBg,
+                            borderColor = dockBorder
+                        ) {
+                            IconButton(
+                                onClick = {
+                                    onClearOrganIsolation()
+                                    onClearSelection()
+                                },
+                                modifier = Modifier.testTag("clear_interaction_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = stringResource(R.string.action_show_all),
+                                    tint = if (isPosterLight) Color(0xFF141B24) else AtlasTextPrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                     }
                 }
-            }
 
-            val isPosterLight = state.lightPosterMode && state.layerMode != LayerMode.CELL
             val chipBg = if (isPosterLight) Color(0xF5FFFDF8) else AtlasGlass
             val chipText = if (isPosterLight) Color(0xFF1E293B) else AtlasTextSecondary
             val chipBorder = if (isPosterLight) Color(0xFF94836E) else AtlasGlassBorder
@@ -437,207 +448,260 @@ fun Atlas3DScreen(
                     onClick = { onSetLayer(LayerMode.CELL) }
                 )
             }
+            }
+        }
 
-            // 3. Instant Hover Tooltip Pill (when pointer hovers over a bone, organ, or organelle!)
-            AnimatedVisibility(
+        HorizontalDivider(thickness = 1.dp, color = menuBorder)
+
+        // 2. Separate, Dedicated 3D Skeleton Viewport (strictly below the menu bar)
+        val isPosterLightDock = isPosterLight
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .clipToBounds()
+                .testTag("atlas_3d_viewport_container")
+        ) {
+            AnatomyGLView(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("gl_anatomy_viewport"),
+                layerMode = state.layerMode,
+                toolMode = state.toolMode,
+                boneXrayAlpha = state.boneXrayAlpha,
+                showSkeleton = state.showSkeleton,
+                showMuscles = state.showMuscles,
+                showConnective = state.showConnective,
+                showOrgans = state.showOrgans,
+                muscleAlpha = state.muscleAlpha,
+                connectiveAlpha = state.connectiveAlpha,
+                organsAlpha = state.organsAlpha,
+                isolatedOrganIds = state.isolatedOrganIds,
+                selectedPartId = state.selectedPartId,
+                hoveredPartId = state.hoveredPartId,
+                highlightedPartIds = state.highlightedPartIds,
+                isIsolated = state.isIsolated,
+                autoRotate = state.autoRotate,
+                showBoneLabels = state.showBoneLabels,
+                lightPosterMode = state.lightPosterMode,
+                cameraCommand = state.cameraCommand,
+                onPartSelected = onPartSelected,
+                onPartHovered = onPartHovered,
+                onPartDoubleTapped = onPartDoubleTapped
+            )
+
+            // Instant Hover Tooltip Pill pinned cleanly inside top of 3D space
+            androidx.compose.animation.AnimatedVisibility(
                 visible = state.hoveredPart != null && state.hoveredPartId != state.selectedPartId,
                 enter = fadeIn(),
-                exit = fadeOut()
+                exit = fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
                 state.hoveredPart?.let { hovered ->
                     HoverTooltipBanner(part = hovered)
                 }
             }
-        }
 
-        // 4. Right-Edge 3D Control Dock (Rotate/Pan, Zoom +, Zoom -, Reset, Auto-rotate)
-        val isPosterLightDock = state.lightPosterMode && state.layerMode != LayerMode.CELL
-        GlassSurface(
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .padding(end = 12.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = if (isPosterLightDock) Color(0xF0FFFDF7) else AtlasGlass,
-            borderColor = if (isPosterLightDock) Color(0xFF94836E) else AtlasGlassBorder
-        ) {
-            Column(
-                modifier = Modifier.padding(vertical = 6.dp, horizontal = 2.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                ToolDockButton(
-                    icon = if (state.toolMode == InteractionTool.ORBIT) Icons.Filled.RotateRight else Icons.Filled.OpenWith,
-                    contentDescription = if (state.toolMode == InteractionTool.ORBIT) {
-                        stringResource(R.string.mode_rotate)
-                    } else {
-                        stringResource(R.string.mode_pan)
-                    },
-                    active = state.toolMode == InteractionTool.PAN,
-                    lightMode = isPosterLightDock,
-                    testTag = "tool_toggle_button",
-                    onClick = {
-                        val next = if (state.toolMode == InteractionTool.ORBIT) InteractionTool.PAN else InteractionTool.ORBIT
-                        onSetTool(next)
-                    }
-                )
-                ToolDockButton(
-                    icon = Icons.Filled.Add,
-                    contentDescription = stringResource(R.string.action_zoom_in),
-                    lightMode = isPosterLightDock,
-                    testTag = "zoom_in_button",
-                    onClick = { onZoomStep(true) }
-                )
-                ToolDockButton(
-                    icon = Icons.Filled.Remove,
-                    contentDescription = stringResource(R.string.action_zoom_out),
-                    lightMode = isPosterLightDock,
-                    testTag = "zoom_out_button",
-                    onClick = { onZoomStep(false) }
-                )
-                ToolDockButton(
-                    icon = Icons.Filled.CenterFocusStrong,
-                    contentDescription = stringResource(R.string.action_reset_view),
-                    lightMode = isPosterLightDock,
-                    testTag = "reset_camera_button",
-                    onClick = onResetCamera
-                )
-                ToolDockButton(
-                    icon = Icons.Filled.Layers,
-                    contentDescription = stringResource(R.string.action_layers),
-                    active = state.isLayersPanelOpen,
-                    lightMode = isPosterLightDock,
-                    testTag = "dock_layers_button",
-                    onClick = { onToggleLayersPanel(null) }
-                )
-                ToolDockButton(
-                    icon = Icons.Filled.Refresh,
-                    contentDescription = stringResource(R.string.action_auto_rotate),
-                    active = state.autoRotate,
-                    lightMode = isPosterLightDock,
-                    testTag = "auto_rotate_button",
-                    onClick = onToggleAutoRotate
-                )
-            }
-        }
-
-        // 5. Bottom Control Stack: X-Ray Slider (when no expanded detail) OR Selected Part Sheet
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
             // Active tool indicator pill when in Pan mode
-            if (state.toolMode == InteractionTool.PAN && state.selectedPart == null) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = state.toolMode == InteractionTool.PAN && state.selectedPart == null,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 10.dp)
+            ) {
                 Surface(
                     shape = CircleShape,
-                    color = AtlasCyan.copy(alpha = 0.2f),
-                    border = BorderStroke(1.dp, AtlasCyan.copy(alpha = 0.55f)),
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                    color = AtlasCyan.copy(alpha = 0.22f),
+                    border = BorderStroke(1.dp, AtlasCyan.copy(alpha = 0.55f))
                 ) {
                     Text(
                         text = "Режим руху (перетягування скелета)",
                         style = MaterialTheme.typography.labelMedium,
-                        color = AtlasCyan,
+                        color = if (isPosterLightDock) Color(0xFF0369A1) else AtlasCyan,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                     )
                 }
             }
 
-            // Bone X-ray transparency slider (when both panel & detail sheet are closed)
-            AnimatedVisibility(
-                visible = !state.isLayersPanelOpen && state.selectedPart == null && state.showSkeleton && state.layerMode != LayerMode.CELL,
-                enter = fadeIn(),
-                exit = fadeOut()
+            // Right-Edge 3D Control Dock (Rotate/Pan, Zoom +, Zoom -, Reset, Layers, Auto-rotate)
+            GlassSurface(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 10.dp),
+                shape = RoundedCornerShape(24.dp),
+                color = dockBg,
+                borderColor = dockBorder
             ) {
-                GlassSurface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    color = if (isPosterLightDock) Color(0xF5FFFDF7) else AtlasGlass,
-                    borderColor = if (isPosterLightDock) Color(0xFF94836E) else AtlasGlassBorder
+                Column(
+                    modifier = Modifier.padding(vertical = 6.dp, horizontal = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Visibility,
-                            contentDescription = null,
-                            tint = if (isPosterLightDock) Color(0xFF6E431B) else AtlasBoneIvory,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.label_xray),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (isPosterLightDock) Color(0xFF1E293B) else AtlasTextSecondary
-                        )
-                        Slider(
-                            value = state.boneXrayAlpha,
-                            onValueChange = onSetXrayAlpha,
-                            valueRange = 0.14f..1.0f,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("xray_slider"),
-                            colors = SliderDefaults.colors(
-                                thumbColor = if (isPosterLightDock) Color(0xFF0284C7) else AtlasCyan,
-                                activeTrackColor = if (isPosterLightDock) Color(0xFF0284C7) else AtlasCyan,
-                                inactiveTrackColor = if (isPosterLightDock) Color(0xFFD6CBB8) else AtlasGlassBorder
-                            )
-                        )
-                    }
+                    ToolDockButton(
+                        icon = if (state.toolMode == InteractionTool.ORBIT) Icons.Filled.RotateRight else Icons.Filled.OpenWith,
+                        contentDescription = if (state.toolMode == InteractionTool.ORBIT) {
+                            stringResource(R.string.mode_rotate)
+                        } else {
+                            stringResource(R.string.mode_pan)
+                        },
+                        active = state.toolMode == InteractionTool.PAN,
+                        lightMode = isPosterLightDock,
+                        testTag = "tool_toggle_button",
+                        onClick = {
+                            val next = if (state.toolMode == InteractionTool.ORBIT) InteractionTool.PAN else InteractionTool.ORBIT
+                            onSetTool(next)
+                        }
+                    )
+                    ToolDockButton(
+                        icon = Icons.Filled.Add,
+                        contentDescription = stringResource(R.string.action_zoom_in),
+                        lightMode = isPosterLightDock,
+                        testTag = "zoom_in_button",
+                        onClick = { onZoomStep(true) }
+                    )
+                    ToolDockButton(
+                        icon = Icons.Filled.Remove,
+                        contentDescription = stringResource(R.string.action_zoom_out),
+                        lightMode = isPosterLightDock,
+                        testTag = "zoom_out_button",
+                        onClick = { onZoomStep(false) }
+                    )
+                    ToolDockButton(
+                        icon = Icons.Filled.CenterFocusStrong,
+                        contentDescription = stringResource(R.string.action_reset_view),
+                        lightMode = isPosterLightDock,
+                        testTag = "reset_camera_button",
+                        onClick = onResetCamera
+                    )
+                    ToolDockButton(
+                        icon = Icons.Filled.Layers,
+                        contentDescription = stringResource(R.string.action_layers),
+                        active = state.isLayersPanelOpen,
+                        lightMode = isPosterLightDock,
+                        testTag = "dock_layers_button",
+                        onClick = { onToggleLayersPanel(null) }
+                    )
+                    ToolDockButton(
+                        icon = Icons.Filled.Refresh,
+                        contentDescription = stringResource(R.string.action_auto_rotate),
+                        active = state.autoRotate,
+                        lightMode = isPosterLightDock,
+                        testTag = "auto_rotate_button",
+                        onClick = onToggleAutoRotate
+                    )
                 }
             }
+        }
 
-            // Layered 3D Controls & Organ Isolation Panel
-            AnimatedVisibility(
-                visible = state.isLayersPanelOpen && state.layerMode != LayerMode.CELL,
-                enter = slideInVertically { it / 2 } + fadeIn(),
-                exit = slideOutVertically { it / 2 } + fadeOut()
-            ) {
-                LayersPanelSheet(
-                    state = state,
-                    onToggleSkeleton = onToggleSkeleton,
-                    onToggleMuscles = onToggleMuscles,
-                    onToggleConnective = onToggleConnective,
-                    onToggleOrgans = onToggleOrgans,
-                    onSetSkeletonAlpha = onSetXrayAlpha,
-                    onSetMuscleAlpha = onSetMuscleAlpha,
-                    onSetConnectiveAlpha = onSetConnectiveAlpha,
-                    onSetOrgansAlpha = onSetOrgansAlpha,
-                    onToggleOrganIsolation = onToggleOrganIsolation,
-                    onIsolateGroup = onIsolateOrganGroup,
-                    onClearOrganIsolation = onClearOrganIsolation,
-                    onClose = { onToggleLayersPanel(false) }
-                )
-            }
+        // 3. Bottom Docked Zone (strictly below the 3D viewport — never covers feet!)
+        val hasBottomPanel = (state.isLayersPanelOpen && state.layerMode != LayerMode.CELL) ||
+            (!state.isLayersPanelOpen && state.selectedPart != null) ||
+            (!state.isLayersPanelOpen && state.selectedPart == null && state.showSkeleton && state.layerMode != LayerMode.CELL)
 
-            // Selected Bone / Muscle / Organ / Cell Organelle Card (Compact & Expandable!)
-            AnimatedVisibility(
-                visible = !state.isLayersPanelOpen && state.selectedPart != null,
-                enter = slideInVertically { it / 2 } + fadeIn(),
-                exit = slideOutVertically { it / 2 } + fadeOut()
+        if (hasBottomPanel) {
+            HorizontalDivider(thickness = 1.dp, color = menuBorder)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = menuBg
             ) {
-                state.selectedPart?.let { part ->
-                    SelectedPartSheet(
-                        part = part,
-                        isIsolated = state.isIsolated || state.isolatedOrganIds == setOf(part.id),
-                        expanded = state.isDetailSheetExpanded,
-                        onToggleExpand = { onExpandDetail(!state.isDetailSheetExpanded) },
-                        onZoomFocus = onZoomToSelected,
-                        onToggleIsolate = {
-                            if (part.category == AnatomyCategory.ORGAN) {
-                                onIsolateSelectedOrgan()
-                            } else {
-                                onToggleIsolate()
-                            }
-                        },
-                        onClose = onClearSelection,
-                        onSelectRelated = onFocusRelatedPart
-                    )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // Bone X-ray transparency slider (when both panel & detail sheet are closed)
+                    AnimatedVisibility(
+                        visible = !state.isLayersPanelOpen && state.selectedPart == null && state.showSkeleton && state.layerMode != LayerMode.CELL,
+                        enter = fadeIn(),
+                        exit = fadeOut()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Visibility,
+                                contentDescription = null,
+                                tint = if (isPosterLightDock) Color(0xFF6E431B) else AtlasBoneIvory,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.label_xray),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (isPosterLightDock) Color(0xFF1E293B) else AtlasTextSecondary
+                            )
+                            Slider(
+                                value = state.boneXrayAlpha,
+                                onValueChange = onSetXrayAlpha,
+                                valueRange = 0.14f..1.0f,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("xray_slider"),
+                                colors = SliderDefaults.colors(
+                                    thumbColor = if (isPosterLightDock) Color(0xFF0284C7) else AtlasCyan,
+                                    activeTrackColor = if (isPosterLightDock) Color(0xFF0284C7) else AtlasCyan,
+                                    inactiveTrackColor = if (isPosterLightDock) Color(0xFFD6CBB8) else AtlasGlassBorder
+                                )
+                            )
+                        }
+                    }
+
+                    // Layered 3D Controls & Organ Isolation Panel
+                    AnimatedVisibility(
+                        visible = state.isLayersPanelOpen && state.layerMode != LayerMode.CELL,
+                        enter = slideInVertically { it / 2 } + fadeIn(),
+                        exit = slideOutVertically { it / 2 } + fadeOut()
+                    ) {
+                        LayersPanelSheet(
+                            state = state,
+                            onToggleSkeleton = onToggleSkeleton,
+                            onToggleMuscles = onToggleMuscles,
+                            onToggleConnective = onToggleConnective,
+                            onToggleOrgans = onToggleOrgans,
+                            onSetSkeletonAlpha = onSetXrayAlpha,
+                            onSetMuscleAlpha = onSetMuscleAlpha,
+                            onSetConnectiveAlpha = onSetConnectiveAlpha,
+                            onSetOrgansAlpha = onSetOrgansAlpha,
+                            onToggleOrganIsolation = onToggleOrganIsolation,
+                            onIsolateGroup = onIsolateOrganGroup,
+                            onClearOrganIsolation = onClearOrganIsolation,
+                            onClose = { onToggleLayersPanel(false) }
+                        )
+                    }
+
+                    // Selected Bone / Muscle / Organ / Cell Organelle Card
+                    AnimatedVisibility(
+                        visible = !state.isLayersPanelOpen && state.selectedPart != null,
+                        enter = slideInVertically { it / 2 } + fadeIn(),
+                        exit = slideOutVertically { it / 2 } + fadeOut()
+                    ) {
+                        state.selectedPart?.let { part ->
+                            SelectedPartSheet(
+                                part = part,
+                                isIsolated = state.isIsolated || state.isolatedOrganIds == setOf(part.id),
+                                expanded = state.isDetailSheetExpanded,
+                                onToggleExpand = { onExpandDetail(!state.isDetailSheetExpanded) },
+                                onZoomFocus = onZoomToSelected,
+                                onToggleIsolate = {
+                                    if (part.category == AnatomyCategory.ORGAN) {
+                                        onIsolateSelectedOrgan()
+                                    } else {
+                                        onToggleIsolate()
+                                    }
+                                },
+                                onClose = onClearSelection,
+                                onSelectRelated = onFocusRelatedPart
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -955,11 +1019,27 @@ private fun SelectedPartSheet(
                     accent = accent
                 )
 
-                SectionBulletCard(
-                    title = stringResource(R.string.section_interactions),
-                    items = part.interactions,
-                    accent = AtlasCellTeal
-                )
+                if (part.tissueType.isNotBlank() || part.tissueDetails.isNotBlank()) {
+                    TissueDetailCard(
+                        tissueType = part.tissueType,
+                        tissueDetails = part.tissueDetails,
+                        accent = accent
+                    )
+                }
+
+                if (part.detailedInteractions.isNotEmpty()) {
+                    DetailedInteractionsCard(
+                        title = stringResource(R.string.section_interactions),
+                        items = part.detailedInteractions,
+                        onSelectPart = onSelectRelated
+                    )
+                } else {
+                    SectionBulletCard(
+                        title = stringResource(R.string.section_interactions),
+                        items = part.interactions,
+                        accent = AtlasCellTeal
+                    )
+                }
 
                 Surface(
                     shape = RoundedCornerShape(14.dp),
@@ -1032,6 +1112,129 @@ private fun SelectedPartSheet(
                                 )
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TissueDetailCard(
+    tissueType: String,
+    tissueDetails: String,
+    accent: Color
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = AtlasSurfaceElevated,
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.35f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.section_tissue_details),
+                style = MaterialTheme.typography.titleSmall,
+                color = accent
+            )
+            if (tissueType.isNotBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = accent.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, accent.copy(alpha = 0.35f))
+                ) {
+                    Text(
+                        text = tissueType,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = accent,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
+            if (tissueDetails.isNotBlank()) {
+                Text(
+                    text = tissueDetails,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = AtlasTextPrimary
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailedInteractionsCard(
+    title: String,
+    items: List<com.example.data.PartInteractionDetail>,
+    onSelectPart: (String) -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = AtlasSurfaceElevated,
+        border = BorderStroke(1.dp, AtlasCellTeal.copy(alpha = 0.35f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = AtlasCellTeal
+            )
+            items.forEach { detail ->
+                val clickable = detail.targetPartId != null
+                Surface(
+                    onClick = { detail.targetPartId?.let(onSelectPart) },
+                    enabled = clickable,
+                    shape = RoundedCornerShape(12.dp),
+                    color = AtlasObsidian.copy(alpha = 0.5f),
+                    border = BorderStroke(1.dp, AtlasGlassBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = detail.targetName,
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (clickable) AtlasCyan else AtlasTextPrimary,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = AtlasCellTeal.copy(alpha = 0.16f)
+                            ) {
+                                Text(
+                                    text = detail.relationType,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = AtlasCellTeal,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            text = detail.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = AtlasTextSecondary
+                        )
                     }
                 }
             }

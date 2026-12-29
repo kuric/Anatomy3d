@@ -511,22 +511,27 @@ private fun ActiveQuizSessionView(
 
     // Compute dynamic 3D highlights (cyan prompt highlight, emerald correct, coral wrong!)
     val customHighlights = buildMap {
+        fun putExpanded(rawId: String, r: Float, g: Float, b: Float, strength: Float) {
+            AnatomyRepository.expandPartIdsForHighlight(setOf(rawId)).forEach { meshId ->
+                put(meshId, HighlightOverride(meshId, r, g, b, strength))
+            }
+        }
         if (question.mode == QuizMode.FIND_IN_3D) {
             if (state.isAnswered) {
                 question.targetPartId?.let { target ->
-                    put(target, HighlightOverride(target, 0.20f, 0.85f, 0.58f, 0.72f))
+                    putExpanded(target, 0.20f, 0.85f, 0.58f, 0.72f)
                 }
                 if (!state.isCurrentAnswerCorrect && state.tapped3DPartId != null) {
-                    put(state.tapped3DPartId, HighlightOverride(state.tapped3DPartId, 0.98f, 0.44f, 0.44f, 0.72f))
+                    putExpanded(state.tapped3DPartId, 0.98f, 0.44f, 0.44f, 0.72f)
                 }
             }
         } else {
             if (question.showTargetHighlightedIn3D && question.targetPartId != null) {
                 val target = question.targetPartId
                 when {
-                    !state.isAnswered -> put(target, HighlightOverride(target, 0.22f, 0.74f, 0.98f, 0.65f))
-                    state.isCurrentAnswerCorrect -> put(target, HighlightOverride(target, 0.20f, 0.85f, 0.58f, 0.72f))
-                    else -> put(target, HighlightOverride(target, 0.98f, 0.72f, 0.20f, 0.72f))
+                    !state.isAnswered -> putExpanded(target, 0.22f, 0.74f, 0.98f, 0.65f)
+                    state.isCurrentAnswerCorrect -> putExpanded(target, 0.20f, 0.85f, 0.58f, 0.72f)
+                    else -> putExpanded(target, 0.98f, 0.72f, 0.20f, 0.72f)
                 }
             }
         }

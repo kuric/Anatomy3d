@@ -406,7 +406,7 @@ class AnatomyViewModel(application: Application) : AndroidViewModel(application)
                     emptySet()
                 },
                 selectedPartId = part.id,
-                highlightedPartIds = emptySet(),
+                highlightedPartIds = AnatomyRepository.expandBoneGroupToIndividualIds(part.id),
                 activeInteractionTitle = null,
                 autoRotate = false,
                 isLayersPanelOpen = false,
@@ -449,7 +449,7 @@ class AnatomyViewModel(application: Application) : AndroidViewModel(application)
                 boneXrayAlpha = boneAlpha,
                 isolatedOrganIds = if (organIds.size >= 2) organIds else emptySet(),
                 selectedPartId = null,
-                highlightedPartIds = interaction.involvedPartIds.toSet(),
+                highlightedPartIds = AnatomyRepository.expandPartIdsForHighlight(interaction.involvedPartIds.toSet()),
                 activeInteractionTitle = interaction.title,
                 isIsolated = false,
                 isLayersPanelOpen = false,

@@ -650,9 +650,19 @@ class AnatomyRenderer : GLSurfaceView.Renderer {
                     is PickShape.Sphere -> intersectRaySphere(origin, dir, shape.center, shape.radius)
                     is PickShape.Capsule -> intersectRayCapsule(origin, dir, shape.a, shape.b, shape.radius)
                 }
-                if (hitT != null && hitT + bias < bestT) {
-                    bestT = hitT + bias
-                    bestId = part.partId
+                if (hitT != null) {
+                    val shapeRadius = when (shape) {
+                        is PickShape.Sphere -> shape.radius
+                        is PickShape.Capsule -> shape.radius
+                    }
+                    val smallBoneBonus = if (part.category == AnatomyCategory.BONE && shapeRadius <= 0.028f && distance < 2.4f) {
+                        -0.042f
+                    } else 0f
+                    val score = hitT + bias + smallBoneBonus
+                    if (score < bestT) {
+                        bestT = score
+                        bestId = part.partId
+                    }
                 }
             }
         }

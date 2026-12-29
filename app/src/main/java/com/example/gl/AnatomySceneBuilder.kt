@@ -43,26 +43,59 @@ object AnatomySceneBuilder {
     private const val MUSCLE_G = 0.28f
     private const val MUSCLE_B = 0.30f
 
+    private fun sideSuffix(side: Float): String = if (side < 0f) "dx" else "sin"
+
+    /**
+     * Exact list of the 44 core bone IDs produced by this builder (safe for local JVM tests).
+     * Together with [DetailedSkeletonBuilder.builtBoneIds] (162) this equals all 206 human bones.
+     */
+    val builtCoreBoneIds: List<String> by lazy {
+        buildList(44) {
+            add("b_mandibula")
+            for (i in 3..7) add("b_c$i")
+            for (i in 1..12) add("b_t$i")
+            for (i in 1..5) add("b_l$i")
+            add("b_clavicula_dx"); add("b_clavicula_sin")
+            add("b_scapula_dx"); add("b_scapula_sin")
+            add("b_sternum")
+            add("b_coxae_dx"); add("b_coxae_sin")
+            for (s in listOf("dx", "sin")) {
+                add("b_humerus_$s")
+                add("b_radius_$s")
+                add("b_ulna_$s")
+                add("b_femur_$s")
+                add("b_patella_$s")
+                add("b_tibia_$s")
+                add("b_fibula_$s")
+            }
+        }
+    }
+
+    /** Complete list of all 206 individual bone ScenePart IDs on the 3D skeleton. */
+    val all206SkeletonSceneIds: List<String> by lazy {
+        DetailedSkeletonBuilder.builtBoneIds + builtCoreBoneIds
+    }
+
     fun buildBodyScene(): List<ScenePart> {
-        val parts = ArrayList<ScenePart>()
-        // Expanded 206-bone individual & segmented skeletal parts
+        val parts = ArrayList<ScenePart>(240)
+        // 162 individual bones + non-pickable skull cavity backing
         parts.addAll(DetailedSkeletonBuilder.buildAll())
-        // Core axial & appendicular bones
+        // 44 remaining individual axial & appendicular bones (total = 206 bones!)
         parts.add(buildMandible())
-        parts.add(buildCervicalSpine())
-        parts.add(buildThoracicSpine())
-        parts.add(buildLumbarSpine())
-        parts.add(buildClavicles())
-        parts.add(buildScapulae())
+        parts.addAll(buildCervicalVertebrae())
+        parts.addAll(buildThoracicVertebrae())
+        parts.addAll(buildLumbarVertebrae())
+        parts.addAll(buildClavicles())
+        parts.addAll(buildScapulae())
         parts.add(buildSternum())
-        parts.add(buildPelvis())
-        parts.add(buildHumerusPair())
-        parts.add(buildRadiusPair())
-        parts.add(buildUlnaPair())
-        parts.add(buildFemurPair())
-        parts.add(buildPatellaPair())
-        parts.add(buildTibiaPair())
-        parts.add(buildFibulaPair())
+        parts.addAll(buildCoxae())
+        parts.addAll(buildHumerusPair())
+        parts.addAll(buildRadiusPair())
+        parts.addAll(buildUlnaPair())
+        parts.addAll(buildFemurPair())
+        parts.addAll(buildPatellaPair())
+        parts.addAll(buildTibiaPair())
+        parts.addAll(buildFibulaPair())
 
         // Internal organs nested inside skeleton
         parts.add(buildBrain())
@@ -94,12 +127,10 @@ object AnatomySceneBuilder {
 
     fun buildCellScene(): List<ScenePart> = RealisticCellBuilder.buildCellScene()
 
-    // ==================== SKELETON BUILDERS ====================
+    // ==================== SKELETON BUILDERS (ALL INDIVIDUAL BONES) ====================
 
     private fun buildMandible(): ScenePart {
         val mandibleMeshes = ArrayList<RawMesh>()
-
-        // Sleek U-shaped mandibular body sweeping from left gonial angle through chin to right angle
         val bodyPts = MeshBuilder.bezierCurve(
             Vec3(-0.084f, 1.268f, 0.024f),
             Vec3(-0.082f, 1.236f, 0.095f),
@@ -118,13 +149,9 @@ object AnatomySceneBuilder {
             0.021f - mid * 0.004f
         }
         mandibleMeshes.add(MeshBuilder.sweptTube(bodyPts, bodyRadii, 10, scaleY = 1.32f))
-
-        // Crisp squared mental protuberance (chin)
         mandibleMeshes.add(MeshBuilder.ellipsoid(Vec3(0f, 1.228f, 0.146f), 0.036f, 0.026f, 0.022f, 10, 12))
 
-        // Angled mandibular ramus, condyle (anchoring under ear), and coronoid process on both sides
         for (side in listOf(-1f, 1f)) {
-            // Posterior ramus climbing to condyle under zygomatic arch root
             mandibleMeshes.add(
                 MeshBuilder.longBone(
                     Vec3(side * 0.084f, 1.266f, 0.022f),
@@ -133,7 +160,6 @@ object AnatomySceneBuilder {
                     radialSegs = 8, lengthSegs = 6
                 )
             )
-            // Anterior ramus plate rising into coronoid tip behind cheekbone
             mandibleMeshes.add(
                 MeshBuilder.longBone(
                     Vec3(side * 0.080f, 1.272f, 0.044f),
@@ -142,11 +168,8 @@ object AnatomySceneBuilder {
                     radialSegs = 6, lengthSegs = 5
                 )
             )
-            // Crisp gonial jaw corner boss
             mandibleMeshes.add(MeshBuilder.ellipsoid(Vec3(side * 0.084f, 1.264f, 0.024f), 0.018f, 0.020f, 0.018f, 8, 10))
         }
-
-        // 10 crisp lower ivory teeth aligned tightly underneath the upper maxilla dental arch
         for (t in 0..9) {
             val angle = (t - 4.5f) * 0.21f
             val tx = sin(angle) * 0.056f
@@ -162,37 +185,37 @@ object AnatomySceneBuilder {
                 )
             )
         }
-
-        val mesh = MeshBuilder.merge(mandibleMeshes)
         return ScenePart(
-            partId = "mandible",
+            partId = "b_mandibula",
             category = AnatomyCategory.BONE,
-            mesh = mesh,
+            mesh = MeshBuilder.merge(mandibleMeshes),
             r = BONE_R, g = BONE_G, b = BONE_B,
             shininess = 42f, specularStrength = 0.34f,
-            pickShapes = listOf(PickShape.Capsule(Vec3(-0.085f, 1.255f, 0.09f), Vec3(0.085f, 1.255f, 0.09f), 0.052f)),
+            pickShapes = listOf(PickShape.Capsule(Vec3(-0.085f, 1.255f, 0.09f), Vec3(0.085f, 1.255f, 0.09f), 0.046f)),
             pivot = Vec3(0f, 1.255f, 0.09f)
         )
     }
 
-    private fun buildVertebraStack(
+    private fun buildIndividualVertebrae(
+        idPrefix: String,
+        startNum: Int,
         yStart: Float,
         yEnd: Float,
         count: Int,
         radiusX: Float,
         radiusY: Float,
         radiusZ: Float,
+        pickRadius: Float,
         zCurve: (Float) -> Float
-    ): List<RawMesh> {
-        val meshes = ArrayList<RawMesh>()
+    ): List<ScenePart> {
+        val out = ArrayList<ScenePart>(count)
         for (i in 0 until count) {
             val t = if (count == 1) 0f else i.toFloat() / (count - 1)
             val y = MeshBuilder.lerp(yStart, yEnd, t)
             val z = zCurve(t)
             val s = 0.88f + 0.18f * t
-            // Vertebral body
+            val meshes = ArrayList<RawMesh>(4)
             meshes.add(MeshBuilder.ellipsoid(Vec3(0f, y, z), radiusX * s, radiusY, radiusZ * s, 8, 12))
-            // Spinous process pointing backward
             meshes.add(
                 MeshBuilder.longBone(
                     Vec3(0f, y, z - radiusZ * 0.6f),
@@ -203,7 +226,6 @@ object AnatomySceneBuilder {
                     radialSegs = 6, lengthSegs = 4
                 )
             )
-            // Transverse processes left & right
             for (side in listOf(-1f, 1f)) {
                 meshes.add(
                     MeshBuilder.longBone(
@@ -216,393 +238,332 @@ object AnatomySceneBuilder {
                     )
                 )
             }
+            val center = Vec3(0f, y, z)
+            out.add(
+                ScenePart(
+                    partId = "b_${idPrefix}${startNum + i}",
+                    category = AnatomyCategory.BONE,
+                    mesh = MeshBuilder.merge(meshes),
+                    r = BONE_R, g = BONE_G, b = BONE_B,
+                    pickShapes = listOf(PickShape.Sphere(center, pickRadius)),
+                    pivot = center
+                )
+            )
         }
-        return meshes
+        return out
     }
 
-    private fun buildCervicalSpine(): ScenePart {
-        // C3–C7 below separate Atlas (C1) and Axis (C2)
-        val meshes = buildVertebraStack(1.15f, 0.96f, 5, 0.044f, 0.0155f, 0.042f) { t ->
+    private fun buildCervicalVertebrae(): List<ScenePart> =
+        buildIndividualVertebrae("c", 3, 1.15f, 0.96f, 5, 0.044f, 0.0155f, 0.042f, 0.036f) { t ->
             -0.056f + sin(t * PI).toFloat() * 0.022f
         }
-        return ScenePart(
-            partId = "cervical_spine",
-            category = AnatomyCategory.BONE,
-            mesh = MeshBuilder.merge(meshes),
-            r = BONE_R, g = BONE_G, b = BONE_B,
-            pickShapes = listOf(PickShape.Capsule(Vec3(0f, 1.15f, -0.05f), Vec3(0f, 0.96f, -0.06f), 0.070f)),
-            pivot = Vec3(0f, 1.05f, -0.05f)
-        )
-    }
 
-    private fun buildThoracicSpine(): ScenePart {
-        val meshes = buildVertebraStack(0.92f, 0.34f, 12, 0.050f, 0.018f, 0.048f) { t ->
+    private fun buildThoracicVertebrae(): List<ScenePart> =
+        buildIndividualVertebrae("t", 1, 0.92f, 0.34f, 12, 0.050f, 0.018f, 0.048f, 0.042f) { t ->
             -0.07f - sin(t * PI).toFloat() * 0.075f
         }
-        return ScenePart(
-            partId = "thoracic_spine",
-            category = AnatomyCategory.BONE,
-            mesh = MeshBuilder.merge(meshes),
-            r = BONE_R, g = BONE_G, b = BONE_B,
-            pickShapes = listOf(PickShape.Capsule(Vec3(0f, 0.92f, -0.10f), Vec3(0f, 0.34f, -0.10f), 0.085f)),
-            pivot = Vec3(0f, 0.63f, -0.12f)
-        )
-    }
 
-    private fun buildLumbarSpine(): ScenePart {
-        val meshes = buildVertebraStack(0.28f, 0.02f, 5, 0.062f, 0.025f, 0.056f) { t ->
+    private fun buildLumbarVertebrae(): List<ScenePart> =
+        buildIndividualVertebrae("l", 1, 0.28f, 0.02f, 5, 0.062f, 0.025f, 0.056f, 0.052f) { t ->
             -0.08f + sin(t * PI).toFloat() * 0.045f
         }
-        return ScenePart(
-            partId = "lumbar_spine",
-            category = AnatomyCategory.BONE,
-            mesh = MeshBuilder.merge(meshes),
-            r = BONE_R, g = BONE_G, b = BONE_B,
-            pickShapes = listOf(PickShape.Capsule(Vec3(0f, 0.29f, -0.06f), Vec3(0f, 0.01f, -0.07f), 0.095f)),
-            pivot = Vec3(0f, 0.15f, -0.06f)
-        )
-    }
 
-    private fun buildClavicles(): ScenePart {
-        val meshes = ArrayList<RawMesh>()
-        val colliders = ArrayList<PickShape>()
-        for (side in listOf(-1f, 1f)) {
-            val pts = MeshBuilder.bezierCurve(
-                Vec3(side * 0.04f, 0.91f, 0.145f),
-                Vec3(side * 0.14f, 0.945f, 0.19f),
-                Vec3(side * 0.25f, 0.94f, 0.04f),
-                Vec3(side * 0.36f, 0.92f, -0.02f),
-                steps = 14
-            )
-            val radii = pts.indices.map { i ->
-                val t = i.toFloat() / pts.lastIndex
-                0.022f - 0.005f * sin(t * PI).toFloat()
-            }
-            meshes.add(MeshBuilder.sweptTube(pts, radii, 10))
-            colliders.add(PickShape.Capsule(Vec3(side * 0.04f, 0.92f, 0.14f), Vec3(side * 0.36f, 0.92f, -0.01f), 0.042f))
+    private fun buildClavicles(): List<ScenePart> = listOf(-1f, 1f).map { side ->
+        val pts = MeshBuilder.bezierCurve(
+            Vec3(side * 0.04f, 0.91f, 0.145f),
+            Vec3(side * 0.14f, 0.945f, 0.19f),
+            Vec3(side * 0.25f, 0.94f, 0.04f),
+            Vec3(side * 0.36f, 0.92f, -0.02f),
+            steps = 14
+        )
+        val radii = pts.indices.map { i ->
+            val t = i.toFloat() / pts.lastIndex
+            0.022f - 0.005f * sin(t * PI).toFloat()
         }
-        return ScenePart(
-            partId = "clavicle",
+        ScenePart(
+            partId = "b_clavicula_${sideSuffix(side)}",
             category = AnatomyCategory.BONE,
-            mesh = MeshBuilder.merge(meshes),
+            mesh = MeshBuilder.sweptTube(pts, radii, 10).toGpuMesh(),
             r = BONE_R, g = BONE_G, b = BONE_B,
             shininess = 42f, specularStrength = 0.35f,
-            pickShapes = colliders,
-            pivot = Vec3(0f, 0.93f, 0.08f)
+            pickShapes = listOf(PickShape.Capsule(Vec3(side * 0.04f, 0.92f, 0.14f), Vec3(side * 0.36f, 0.92f, -0.01f), 0.042f)),
+            pivot = Vec3(side * 0.20f, 0.93f, 0.08f)
         )
     }
 
-    private fun buildScapulae(): ScenePart {
+    private fun buildScapulae(): List<ScenePart> = listOf(-1f, 1f).map { side ->
         val meshes = ArrayList<RawMesh>()
-        val colliders = ArrayList<PickShape>()
-        for (side in listOf(-1f, 1f)) {
-            // Triangular wing blade
-            meshes.add(
-                MeshBuilder.ellipsoid(
-                    center = Vec3(side * 0.23f, 0.72f, -0.18f),
-                    rx = 0.105f, ry = 0.165f, rz = 0.028f,
-                    stacks = 12, slices = 14
-                ) { ux, uy, _ ->
-                    // Taper downward into classic triangular scapula silhouette
-                    val taper = if (uy < 0f) -ux * (-uy) * 0.065f else 0f
-                    Vec3(taper, 0f, if (uy > 0f) -0.01f else 0.012f)
-                }
-            )
-            // Scapular spine & acromion ridge
-            val spinePts = MeshBuilder.bezierCurve(
-                Vec3(side * 0.14f, 0.80f, -0.195f),
-                Vec3(side * 0.24f, 0.835f, -0.20f),
-                Vec3(side * 0.34f, 0.88f, -0.14f),
-                Vec3(side * 0.365f, 0.905f, -0.04f),
-                steps = 10
-            )
-            meshes.add(MeshBuilder.sweptTube(spinePts, List(spinePts.size) { 0.020f }, 8))
-            // Acromion shelf over shoulder head + anterior coracoid hook
-            meshes.add(MeshBuilder.ellipsoid(Vec3(side * 0.365f, 0.910f, -0.025f), 0.032f, 0.015f, 0.036f, 8, 10))
-            meshes.add(MeshBuilder.ellipsoid(Vec3(side * 0.325f, 0.875f, 0.038f), 0.016f, 0.016f, 0.026f, 6, 8))
-            colliders.add(PickShape.Sphere(Vec3(side * 0.24f, 0.73f, -0.18f), 0.135f))
-        }
-        return ScenePart(
-            partId = "scapula",
+        meshes.add(
+            MeshBuilder.ellipsoid(
+                center = Vec3(side * 0.23f, 0.72f, -0.18f),
+                rx = 0.105f, ry = 0.165f, rz = 0.028f,
+                stacks = 12, slices = 14
+            ) { ux, uy, _ ->
+                val taper = if (uy < 0f) -ux * (-uy) * 0.065f else 0f
+                Vec3(taper, 0f, if (uy > 0f) -0.01f else 0.012f)
+            }
+        )
+        val spinePts = MeshBuilder.bezierCurve(
+            Vec3(side * 0.14f, 0.80f, -0.195f),
+            Vec3(side * 0.24f, 0.835f, -0.20f),
+            Vec3(side * 0.34f, 0.88f, -0.14f),
+            Vec3(side * 0.365f, 0.905f, -0.04f),
+            steps = 10
+        )
+        meshes.add(MeshBuilder.sweptTube(spinePts, List(spinePts.size) { 0.020f }, 8))
+        meshes.add(MeshBuilder.ellipsoid(Vec3(side * 0.365f, 0.910f, -0.025f), 0.032f, 0.015f, 0.036f, 8, 10))
+        meshes.add(MeshBuilder.ellipsoid(Vec3(side * 0.325f, 0.875f, 0.038f), 0.016f, 0.016f, 0.026f, 6, 8))
+        ScenePart(
+            partId = "b_scapula_${sideSuffix(side)}",
             category = AnatomyCategory.BONE,
             mesh = MeshBuilder.merge(meshes),
             r = BONE_R, g = BONE_G, b = BONE_B,
-            pickShapes = colliders,
-            pivot = Vec3(0f, 0.73f, -0.18f)
+            pickShapes = listOf(PickShape.Sphere(Vec3(side * 0.24f, 0.73f, -0.18f), 0.128f)),
+            pivot = Vec3(side * 0.24f, 0.73f, -0.18f)
         )
     }
 
     private fun buildSternum(): ScenePart {
         val manubrium = MeshBuilder.ellipsoid(Vec3(0f, 0.858f, 0.145f), 0.068f, 0.056f, 0.020f, 10, 12) { _, uy, _ ->
-            // Subtle suprasternal jugular notch dip at top
             Vec3(0f, if (uy > 0.75f) -0.012f * (uy - 0.75f) else 0f, 0f)
         }
         val body = MeshBuilder.ellipsoid(Vec3(0f, 0.695f, 0.168f), 0.042f, 0.148f, 0.019f, 14, 14) { _, uy, _ ->
-            // Crisp costal joint scallops along lateral border
             val notch = sin((uy + 1f) * 16f) * 0.004f
             Vec3(notch, 0f, 0f)
         }
         val xiphoid = MeshBuilder.ellipsoid(Vec3(0f, 0.518f, 0.162f), 0.018f, 0.038f, 0.012f, 8, 10)
         return ScenePart(
-            partId = "sternum",
+            partId = "b_sternum",
             category = AnatomyCategory.BONE,
             mesh = MeshBuilder.merge(listOf(manubrium, body, xiphoid)),
             r = BONE_R, g = BONE_G, b = BONE_B,
             shininess = 44f, specularStrength = 0.38f,
-            pickShapes = listOf(PickShape.Capsule(Vec3(0f, 0.88f, 0.16f), Vec3(0f, 0.52f, 0.16f), 0.068f)),
+            pickShapes = listOf(PickShape.Capsule(Vec3(0f, 0.88f, 0.16f), Vec3(0f, 0.52f, 0.16f), 0.062f)),
             pivot = Vec3(0f, 0.70f, 0.16f)
         )
     }
 
-    private fun buildPelvis(): ScenePart {
+    /** Adult hip bone (Os coxae): fused iliac wing + crest + ischium + pubis per side. */
+    private fun buildCoxae(): List<ScenePart> = listOf(-1f, 1f).map { side ->
         val meshes = ArrayList<RawMesh>()
-        // Left & right flared iliac wings (sacrum, coccyx, ischium & pubis are distinct selectable parts)
-        for (side in listOf(-1f, 1f)) {
-            meshes.add(
-                MeshBuilder.ellipsoid(
-                    center = Vec3(side * 0.165f, -0.01f, -0.01f),
-                    rx = 0.115f, ry = 0.112f, rz = 0.068f,
-                    stacks = 14, slices = 16
-                ) { ux, uy, uz ->
-                    Vec3(side * uy * 0.04f, 0f, ux * side * 0.04f + uz * 0.02f)
-                }
-            )
-            // Iliac crest rim sweep
-            val crestPts = MeshBuilder.bezierCurve(
-                Vec3(side * 0.08f, 0.02f, -0.10f),
-                Vec3(side * 0.22f, 0.09f, -0.06f),
-                Vec3(side * 0.285f, 0.05f, 0.05f),
-                Vec3(side * 0.23f, -0.05f, 0.11f),
-                steps = 12
-            )
-            meshes.add(MeshBuilder.sweptTube(crestPts, List(crestPts.size) { 0.026f }, 10))
-        }
+        // Flared iliac wing
+        meshes.add(
+            MeshBuilder.ellipsoid(
+                center = Vec3(side * 0.165f, -0.01f, -0.01f),
+                rx = 0.115f, ry = 0.112f, rz = 0.068f,
+                stacks = 14, slices = 16
+            ) { ux, uy, uz ->
+                Vec3(side * uy * 0.04f, 0f, ux * side * 0.04f + uz * 0.02f)
+            }
+        )
+        // Iliac crest rim sweep
+        val crestPts = MeshBuilder.bezierCurve(
+            Vec3(side * 0.08f, 0.02f, -0.10f),
+            Vec3(side * 0.22f, 0.09f, -0.06f),
+            Vec3(side * 0.285f, 0.05f, 0.05f),
+            Vec3(side * 0.23f, -0.05f, 0.11f),
+            steps = 12
+        )
+        meshes.add(MeshBuilder.sweptTube(crestPts, List(crestPts.size) { 0.026f }, 10))
+        // Ischial loop + tuberosity
+        val ischiumPts = MeshBuilder.bezierCurve(
+            Vec3(side * 0.165f, -0.14f, -0.01f),
+            Vec3(side * 0.158f, -0.245f, -0.036f),
+            Vec3(side * 0.092f, -0.255f, 0.055f),
+            Vec3(side * 0.025f, -0.205f, 0.116f),
+            steps = 10
+        )
+        meshes.add(MeshBuilder.sweptTube(ischiumPts, List(ischiumPts.size) { 0.024f }, radialSegs = 8))
+        meshes.add(MeshBuilder.ellipsoid(Vec3(side * 0.125f, -0.238f, -0.012f), 0.034f, 0.030f, 0.032f, 8, 10))
+        // Pubic arch meeting symphysis
+        val pubisPts = MeshBuilder.bezierCurve(
+            Vec3(side * 0.195f, -0.10f, 0.058f),
+            Vec3(side * 0.145f, -0.175f, 0.118f),
+            Vec3(side * 0.062f, -0.196f, 0.132f),
+            Vec3(side * 0.012f, -0.196f, 0.134f),
+            steps = 10
+        )
+        meshes.add(MeshBuilder.sweptTube(pubisPts, List(pubisPts.size) { 0.026f }, radialSegs = 10))
 
-        return ScenePart(
-            partId = "pelvis",
+        ScenePart(
+            partId = "b_coxae_${sideSuffix(side)}",
             category = AnatomyCategory.BONE,
             mesh = MeshBuilder.merge(meshes),
             r = BONE_R, g = BONE_G, b = BONE_B,
             shininess = 36f, specularStrength = 0.30f,
             pickShapes = listOf(
-                PickShape.Sphere(Vec3(-0.17f, -0.01f, 0.0f), 0.118f),
-                PickShape.Sphere(Vec3(0.17f, -0.01f, 0.0f), 0.118f)
+                PickShape.Sphere(Vec3(side * 0.17f, -0.01f, 0.0f), 0.112f),
+                PickShape.Sphere(Vec3(side * 0.12f, -0.22f, -0.01f), 0.062f),
+                PickShape.Capsule(Vec3(side * 0.02f, -0.18f, 0.12f), Vec3(side * 0.16f, -0.14f, 0.08f), 0.048f)
             ),
-            pivot = Vec3(0f, -0.02f, 0f)
+            pivot = Vec3(side * 0.16f, -0.08f, 0.02f)
         )
     }
 
-    private fun buildHumerusPair(): ScenePart {
+    private fun buildHumerusPair(): List<ScenePart> = listOf(-1f, 1f).map { side ->
         val meshes = ArrayList<RawMesh>()
-        val colliders = ArrayList<PickShape>()
-        for (side in listOf(-1f, 1f)) {
-            val shoulder = Vec3(side * 0.37f, 0.87f, -0.015f)
-            val elbow = Vec3(side * 0.42f, 0.30f, 0.0f)
-            meshes.add(
-                MeshBuilder.longBone(
-                    shoulder, elbow,
-                    shaftRadius = 0.030f,
-                    startBulbRadius = 0.056f,
-                    endBulbRadius = 0.048f,
-                    bendOffset = Vec3(side * 0.008f, 0f, -0.008f)
-                )
+        val shoulder = Vec3(side * 0.37f, 0.87f, -0.015f)
+        val elbow = Vec3(side * 0.42f, 0.30f, 0.0f)
+        meshes.add(
+            MeshBuilder.longBone(
+                shoulder, elbow,
+                shaftRadius = 0.030f,
+                startBulbRadius = 0.056f,
+                endBulbRadius = 0.048f,
+                bendOffset = Vec3(side * 0.008f, 0f, -0.008f)
             )
-            // Humeral head ball into glenoid socket + greater tubercle bump
-            meshes.add(MeshBuilder.ellipsoid(Vec3(side * 0.345f, 0.875f, -0.02f), 0.052f, 0.052f, 0.050f, 12, 14))
-            meshes.add(MeshBuilder.ellipsoid(Vec3(side * 0.388f, 0.865f, 0.008f), 0.026f, 0.032f, 0.026f, 8, 10))
-            // Elbow trochlea + medial/lateral epicondyles
-            meshes.add(MeshBuilder.ellipsoid(Vec3(side * 0.42f, 0.298f, 0.0f), 0.058f, 0.024f, 0.028f, 10, 12))
-            meshes.add(MeshBuilder.ellipsoid(Vec3(side * 0.385f, 0.292f, 0.002f), 0.022f, 0.022f, 0.022f, 8, 10))
-            meshes.add(MeshBuilder.ellipsoid(Vec3(side * 0.455f, 0.292f, 0.002f), 0.020f, 0.020f, 0.020f, 8, 10))
-            colliders.add(PickShape.Capsule(shoulder, elbow, 0.065f))
-        }
-        return ScenePart(
-            partId = "humerus",
+        )
+        meshes.add(MeshBuilder.ellipsoid(Vec3(side * 0.345f, 0.875f, -0.02f), 0.052f, 0.052f, 0.050f, 12, 14))
+        meshes.add(MeshBuilder.ellipsoid(Vec3(side * 0.388f, 0.865f, 0.008f), 0.026f, 0.032f, 0.026f, 8, 10))
+        meshes.add(MeshBuilder.ellipsoid(Vec3(side * 0.42f, 0.298f, 0.0f), 0.058f, 0.024f, 0.028f, 10, 12))
+        meshes.add(MeshBuilder.ellipsoid(Vec3(side * 0.385f, 0.292f, 0.002f), 0.022f, 0.022f, 0.022f, 8, 10))
+        meshes.add(MeshBuilder.ellipsoid(Vec3(side * 0.455f, 0.292f, 0.002f), 0.020f, 0.020f, 0.020f, 8, 10))
+        ScenePart(
+            partId = "b_humerus_${sideSuffix(side)}",
             category = AnatomyCategory.BONE,
             mesh = MeshBuilder.merge(meshes),
             r = BONE_R, g = BONE_G, b = BONE_B,
             shininess = 40f, specularStrength = 0.34f,
-            pickShapes = colliders,
-            pivot = Vec3(-0.39f, 0.58f, 0f)
+            pickShapes = listOf(PickShape.Capsule(shoulder, elbow, 0.062f)),
+            pivot = Vec3(side * 0.39f, 0.58f, 0f)
         )
     }
 
-    private fun buildRadiusPair(): ScenePart {
-        val meshes = ArrayList<RawMesh>()
-        val colliders = ArrayList<PickShape>()
-        for (side in listOf(-1f, 1f)) {
-            val start = Vec3(side * 0.445f, 0.275f, 0.022f)
-            val end = Vec3(side * 0.525f, -0.175f, 0.042f)
-            meshes.add(
-                MeshBuilder.longBone(
-                    start, end,
-                    shaftRadius = 0.017f,
-                    startBulbRadius = 0.026f,
-                    endBulbRadius = 0.030f,
-                    bendOffset = Vec3(side * 0.014f, 0f, 0.006f)
-                )
-            )
-            colliders.add(PickShape.Capsule(start, end, 0.045f))
-        }
-        return ScenePart(
-            partId = "radius",
+    private fun buildRadiusPair(): List<ScenePart> = listOf(-1f, 1f).map { side ->
+        val start = Vec3(side * 0.445f, 0.275f, 0.022f)
+        val end = Vec3(side * 0.525f, -0.175f, 0.042f)
+        ScenePart(
+            partId = "b_radius_${sideSuffix(side)}",
             category = AnatomyCategory.BONE,
-            mesh = MeshBuilder.merge(meshes),
+            mesh = MeshBuilder.longBone(
+                start, end,
+                shaftRadius = 0.017f,
+                startBulbRadius = 0.026f,
+                endBulbRadius = 0.030f,
+                bendOffset = Vec3(side * 0.014f, 0f, 0.006f)
+            ).toGpuMesh(),
             r = BONE_R, g = BONE_G, b = BONE_B,
-            pickShapes = colliders,
-            pivot = Vec3(-0.49f, 0.05f, 0.03f)
+            pickShapes = listOf(PickShape.Capsule(start, end, 0.036f)),
+            pivot = Vec3(side * 0.49f, 0.05f, 0.03f)
         )
     }
 
-    private fun buildUlnaPair(): ScenePart {
-        val meshes = ArrayList<RawMesh>()
-        val colliders = ArrayList<PickShape>()
-        for (side in listOf(-1f, 1f)) {
-            val start = Vec3(side * 0.395f, 0.295f, -0.012f)
-            val end = Vec3(side * 0.468f, -0.17f, 0.012f)
-            meshes.add(
-                MeshBuilder.longBone(
-                    start, end,
-                    shaftRadius = 0.016f,
-                    startBulbRadius = 0.030f,
-                    endBulbRadius = 0.022f,
-                    bendOffset = Vec3(-side * 0.005f, 0f, -0.005f)
-                )
-            )
-            colliders.add(PickShape.Capsule(start, end, 0.044f))
-        }
-        return ScenePart(
-            partId = "ulna",
+    private fun buildUlnaPair(): List<ScenePart> = listOf(-1f, 1f).map { side ->
+        val start = Vec3(side * 0.395f, 0.295f, -0.012f)
+        val end = Vec3(side * 0.468f, -0.17f, 0.012f)
+        ScenePart(
+            partId = "b_ulna_${sideSuffix(side)}",
             category = AnatomyCategory.BONE,
-            mesh = MeshBuilder.merge(meshes),
+            mesh = MeshBuilder.longBone(
+                start, end,
+                shaftRadius = 0.016f,
+                startBulbRadius = 0.030f,
+                endBulbRadius = 0.022f,
+                bendOffset = Vec3(-side * 0.005f, 0f, -0.005f)
+            ).toGpuMesh(),
             r = BONE_R, g = BONE_G, b = BONE_B,
-            pickShapes = colliders,
-            pivot = Vec3(0.43f, 0.06f, 0f)
+            pickShapes = listOf(PickShape.Capsule(start, end, 0.036f)),
+            pivot = Vec3(side * 0.43f, 0.06f, 0f)
         )
     }
 
-
-
-    private fun buildFemurPair(): ScenePart {
+    private fun buildFemurPair(): List<ScenePart> = listOf(-1f, 1f).map { side ->
         val meshes = ArrayList<RawMesh>()
-        val colliders = ArrayList<PickShape>()
-        for (side in listOf(-1f, 1f)) {
-            val head = Vec3(side * 0.155f, -0.14f, 0.0f)
-            val trochanter = Vec3(side * 0.242f, -0.185f, -0.005f)
-            val knee = Vec3(side * 0.165f, -0.92f, 0.0f)
-            // Femoral head ball + distinct greater & lesser trochanters
-            meshes.add(MeshBuilder.ellipsoid(head, 0.054f, 0.054f, 0.054f, 12, 14))
-            meshes.add(MeshBuilder.ellipsoid(Vec3(side * 0.256f, -0.172f, -0.010f), 0.032f, 0.044f, 0.034f, 8, 10))
-            meshes.add(MeshBuilder.ellipsoid(Vec3(side * 0.212f, -0.242f, -0.020f), 0.022f, 0.022f, 0.022f, 6, 8))
-            // Femoral neck connecting head to trochanter
-            meshes.add(MeshBuilder.longBone(head, trochanter, 0.028f, 0.036f, 0.044f, radialSegs = 10, lengthSegs = 6))
-            // Main femoral shaft bowing slightly forward
-            meshes.add(
-                MeshBuilder.longBone(
-                    trochanter, knee,
-                    shaftRadius = 0.037f,
-                    startBulbRadius = 0.052f,
-                    endBulbRadius = 0.058f,
-                    bendOffset = Vec3(0f, 0f, 0.022f),
-                    radialSegs = 14, lengthSegs = 16
-                )
+        val head = Vec3(side * 0.155f, -0.14f, 0.0f)
+        val trochanter = Vec3(side * 0.242f, -0.185f, -0.005f)
+        val knee = Vec3(side * 0.165f, -0.92f, 0.0f)
+        meshes.add(MeshBuilder.ellipsoid(head, 0.054f, 0.054f, 0.054f, 12, 14))
+        meshes.add(MeshBuilder.ellipsoid(Vec3(side * 0.256f, -0.172f, -0.010f), 0.032f, 0.044f, 0.034f, 8, 10))
+        meshes.add(MeshBuilder.ellipsoid(Vec3(side * 0.212f, -0.242f, -0.020f), 0.022f, 0.022f, 0.022f, 6, 8))
+        meshes.add(MeshBuilder.longBone(head, trochanter, 0.028f, 0.036f, 0.044f, radialSegs = 10, lengthSegs = 6))
+        meshes.add(
+            MeshBuilder.longBone(
+                trochanter, knee,
+                shaftRadius = 0.037f,
+                startBulbRadius = 0.052f,
+                endBulbRadius = 0.058f,
+                bendOffset = Vec3(0f, 0f, 0.022f),
+                radialSegs = 14, lengthSegs = 16
             )
-            // Distinct paired medial & lateral femoral condyles (clean intercondylar notch at knee!)
-            meshes.add(MeshBuilder.ellipsoid(Vec3(side * 0.132f, -0.922f, -0.008f), 0.036f, 0.042f, 0.054f, 10, 12))
-            meshes.add(MeshBuilder.ellipsoid(Vec3(side * 0.198f, -0.922f, -0.008f), 0.034f, 0.042f, 0.054f, 10, 12))
-            colliders.add(PickShape.Capsule(head, knee, 0.075f))
-        }
-        return ScenePart(
-            partId = "femur",
+        )
+        meshes.add(MeshBuilder.ellipsoid(Vec3(side * 0.132f, -0.922f, -0.008f), 0.036f, 0.042f, 0.054f, 10, 12))
+        meshes.add(MeshBuilder.ellipsoid(Vec3(side * 0.198f, -0.922f, -0.008f), 0.034f, 0.042f, 0.054f, 10, 12))
+        ScenePart(
+            partId = "b_femur_${sideSuffix(side)}",
             category = AnatomyCategory.BONE,
             mesh = MeshBuilder.merge(meshes),
             r = BONE_R, g = BONE_G, b = BONE_B,
             shininess = 42f, specularStrength = 0.35f,
-            pickShapes = colliders,
-            pivot = Vec3(0.19f, -0.55f, 0f)
+            pickShapes = listOf(PickShape.Capsule(head, knee, 0.072f)),
+            pivot = Vec3(side * 0.19f, -0.55f, 0f)
         )
     }
 
-    private fun buildPatellaPair(): ScenePart {
-        val meshes = ArrayList<RawMesh>()
-        val colliders = ArrayList<PickShape>()
-        for (side in listOf(-1f, 1f)) {
-            val c = Vec3(side * 0.165f, -0.945f, 0.072f)
-            meshes.add(MeshBuilder.ellipsoid(c, 0.040f, 0.044f, 0.022f, 10, 12))
-            colliders.add(PickShape.Sphere(c, 0.065f))
-        }
-        return ScenePart(
-            partId = "patella",
+    private fun buildPatellaPair(): List<ScenePart> = listOf(-1f, 1f).map { side ->
+        val c = Vec3(side * 0.165f, -0.945f, 0.072f)
+        ScenePart(
+            partId = "b_patella_${sideSuffix(side)}",
             category = AnatomyCategory.BONE,
-            mesh = MeshBuilder.merge(meshes),
+            mesh = MeshBuilder.ellipsoid(c, 0.040f, 0.044f, 0.022f, 10, 12).toGpuMesh(),
             r = BONE_R, g = BONE_G, b = BONE_B,
             shininess = 46f, specularStrength = 0.38f,
-            pickShapes = colliders,
-            pivot = Vec3(0.165f, -0.945f, 0.072f)
+            pickShapes = listOf(PickShape.Sphere(c, 0.058f)),
+            pivot = c
         )
     }
 
-    private fun buildTibiaPair(): ScenePart {
+    private fun buildTibiaPair(): List<ScenePart> = listOf(-1f, 1f).map { side ->
         val meshes = ArrayList<RawMesh>()
-        val colliders = ArrayList<PickShape>()
-        for (side in listOf(-1f, 1f)) {
-            val top = Vec3(side * 0.16f, -0.99f, 0.0f)
-            val ankle = Vec3(side * 0.15f, -1.60f, 0.0f)
-            meshes.add(
-                MeshBuilder.longBone(
-                    top, ankle,
-                    shaftRadius = 0.033f,
-                    startBulbRadius = 0.060f,
-                    endBulbRadius = 0.044f,
-                    bendOffset = Vec3(0f, 0f, 0.012f),
-                    radialSegs = 12, lengthSegs = 14
-                )
+        val top = Vec3(side * 0.16f, -0.99f, 0.0f)
+        val ankle = Vec3(side * 0.15f, -1.60f, 0.0f)
+        meshes.add(
+            MeshBuilder.longBone(
+                top, ankle,
+                shaftRadius = 0.033f,
+                startBulbRadius = 0.060f,
+                endBulbRadius = 0.044f,
+                bendOffset = Vec3(0f, 0f, 0.012f),
+                radialSegs = 12, lengthSegs = 14
             )
-            // Broad tibial plateau + tibial tuberosity + medial malleolus at ankle
-            meshes.add(MeshBuilder.ellipsoid(top, 0.066f, 0.030f, 0.050f, 10, 12))
-            meshes.add(MeshBuilder.ellipsoid(Vec3(side * 0.16f, -1.052f, 0.044f), 0.020f, 0.024f, 0.020f, 6, 8))
-            meshes.add(MeshBuilder.ellipsoid(Vec3(side * 0.125f, -1.608f, 0.004f), 0.020f, 0.032f, 0.026f, 8, 10))
-            colliders.add(PickShape.Capsule(top, ankle, 0.06f))
-        }
-        return ScenePart(
-            partId = "tibia",
+        )
+        meshes.add(MeshBuilder.ellipsoid(top, 0.066f, 0.030f, 0.050f, 10, 12))
+        meshes.add(MeshBuilder.ellipsoid(Vec3(side * 0.16f, -1.052f, 0.044f), 0.020f, 0.024f, 0.020f, 6, 8))
+        meshes.add(MeshBuilder.ellipsoid(Vec3(side * 0.125f, -1.608f, 0.004f), 0.020f, 0.032f, 0.026f, 8, 10))
+        ScenePart(
+            partId = "b_tibia_${sideSuffix(side)}",
             category = AnatomyCategory.BONE,
             mesh = MeshBuilder.merge(meshes),
             r = BONE_R, g = BONE_G, b = BONE_B,
             shininess = 40f, specularStrength = 0.32f,
-            pickShapes = colliders,
-            pivot = Vec3(0.155f, -1.29f, 0f)
+            pickShapes = listOf(PickShape.Capsule(top, ankle, 0.056f)),
+            pivot = Vec3(side * 0.155f, -1.29f, 0f)
         )
     }
 
-    private fun buildFibulaPair(): ScenePart {
+    private fun buildFibulaPair(): List<ScenePart> = listOf(-1f, 1f).map { side ->
         val meshes = ArrayList<RawMesh>()
-        val colliders = ArrayList<PickShape>()
-        for (side in listOf(-1f, 1f)) {
-            val top = Vec3(side * 0.226f, -1.035f, -0.022f)
-            val ankle = Vec3(side * 0.205f, -1.585f, -0.015f)
-            meshes.add(
-                MeshBuilder.longBone(
-                    top, ankle,
-                    shaftRadius = 0.014f,
-                    startBulbRadius = 0.026f,
-                    endBulbRadius = 0.025f,
-                    radialSegs = 8, lengthSegs = 12
-                )
+        val top = Vec3(side * 0.226f, -1.035f, -0.022f)
+        val ankle = Vec3(side * 0.205f, -1.585f, -0.015f)
+        meshes.add(
+            MeshBuilder.longBone(
+                top, ankle,
+                shaftRadius = 0.014f,
+                startBulbRadius = 0.026f,
+                endBulbRadius = 0.025f,
+                radialSegs = 8, lengthSegs = 12
             )
-            // Lateral malleolus (malleolus lateralis) projecting slightly distal and lateral
-            meshes.add(MeshBuilder.ellipsoid(Vec3(side * 0.214f, -1.608f, -0.014f), 0.022f, 0.032f, 0.024f, 10, 10))
-            colliders.add(PickShape.Capsule(top, ankle, 0.045f))
-        }
-        return ScenePart(
-            partId = "fibula",
+        )
+        meshes.add(MeshBuilder.ellipsoid(Vec3(side * 0.214f, -1.608f, -0.014f), 0.022f, 0.032f, 0.024f, 10, 10))
+        ScenePart(
+            partId = "b_fibula_${sideSuffix(side)}",
             category = AnatomyCategory.BONE,
             mesh = MeshBuilder.merge(meshes),
             r = BONE_R, g = BONE_G, b = BONE_B,
-            pickShapes = colliders,
-            pivot = Vec3(0.215f, -1.30f, -0.02f)
+            pickShapes = listOf(PickShape.Capsule(top, ankle, 0.042f)),
+            pivot = Vec3(side * 0.215f, -1.30f, -0.02f)
         )
     }
+
 
 
 
