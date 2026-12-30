@@ -82,6 +82,7 @@ import com.example.data.Textbook3DLink
 import com.example.data.TextbookChapter
 import com.example.data.TextbookLesson
 import com.example.ui.components.AtlasArtwork
+import com.example.ui.components.ThemeToggleButton
 import com.example.ui.theme.AtlasCellTeal
 import com.example.ui.theme.AtlasCyan
 import com.example.ui.theme.AtlasGlassBorder
@@ -212,18 +213,24 @@ fun TextbookScreen(
                                 color = AtlasTextSecondary
                             )
                         }
-                        Surface(
-                            shape = CircleShape,
-                            color = AtlasCyan.copy(alpha = 0.16f),
-                            border = BorderStroke(1.dp, AtlasCyan.copy(alpha = 0.45f))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = "$doneCount / $totalLessons",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = AtlasCyan,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                            )
+                            Surface(
+                                shape = CircleShape,
+                                color = AtlasCyan.copy(alpha = 0.16f),
+                                border = BorderStroke(1.dp, AtlasCyan.copy(alpha = 0.45f))
+                            ) {
+                                Text(
+                                    text = "$doneCount / $totalLessons",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = AtlasCyan,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                            ThemeToggleButton()
                         }
                     }
 

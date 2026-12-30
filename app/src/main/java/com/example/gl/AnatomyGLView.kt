@@ -43,6 +43,7 @@ import com.example.data.AnatomyRepository
 import com.example.data.CameraTarget
 import com.example.data.InteractionTool
 import com.example.data.LayerMode
+import com.example.ui.theme.LocalIsDarkTheme
 import kotlinx.coroutines.delay
 import kotlin.math.hypot
 
@@ -292,6 +293,7 @@ fun AnatomyGLView(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val isDarkTheme = LocalIsDarkTheme.current
     val renderer = remember { AnatomyRenderer() }
     val glView = remember { AnatomyGLTextureView(context, renderer) }
 
@@ -352,6 +354,7 @@ fun AnatomyGLView(
                 renderer.isIsolated = isIsolated
                 renderer.autoRotate = autoRotate
                 renderer.customHighlights = customHighlights
+                renderer.isLightTheme = !isDarkTheme
             },
             modifier = Modifier.fillMaxSize()
         )
@@ -363,6 +366,7 @@ fun AnatomyGLView(
                 heightPx = heightPx,
                 selectedPartId = selectedPartId,
                 hoveredPartId = hoveredPartId,
+                isDarkTheme = isDarkTheme,
                 onHitRectsUpdated = { rects -> glView.calloutHitRects = rects },
                 modifier = Modifier.fillMaxSize()
             )
@@ -389,6 +393,7 @@ private fun BoneLabelsOverlay(
     heightPx: Float,
     selectedPartId: String?,
     hoveredPartId: String?,
+    isDarkTheme: Boolean,
     onHitRectsUpdated: (List<CalloutHitRect>) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -458,7 +463,11 @@ private fun BoneLabelsOverlay(
         val elbowInset = with(density) { 9.dp.toPx() }
 
         val avgRowHeight = with(density) { 24.dp.toPx() }
-        val maxPerSide = (((bottomSafe - topSafe) / avgRowHeight).toInt()).coerceIn(5, 14)
+        if (bottomSafe <= topSafe + avgRowHeight * 1.5f) {
+            onHitRectsUpdated(emptyList())
+            return@Canvas
+        }
+        val maxPerSide = (((bottomSafe - topSafe) / avgRowHeight).toInt()).coerceIn(1, 14)
 
         val centerX = size.width * 0.50f
         val leftItems = ArrayList<CalloutItem>(maxPerSide)
@@ -517,7 +526,8 @@ private fun BoneLabelsOverlay(
             items.sortBy { it.label.screenY }
             var cursorY = topSafe
             for (item in items) {
-                val desiredY = (item.label.screenY - item.boxH * 0.5f).coerceIn(topSafe, bottomSafe - item.boxH)
+                val maxY = (bottomSafe - item.boxH).coerceAtLeast(topSafe)
+                val desiredY = (item.label.screenY - item.boxH * 0.5f).coerceIn(topSafe, maxY)
                 item.y = maxOf(desiredY, cursorY)
                 cursorY = item.y + item.boxH + vGap
             }
@@ -554,15 +564,43 @@ private fun BoneLabelsOverlay(
                 val rect = Rect(rectLeft, item.y, rectLeft + item.boxW, item.y + item.boxH)
                 newHits.add(CalloutHitRect(rect, lbl.partId))
 
-                val haloCol = Color(0x99060C14)
-                val leaderCol = if (hi) Color(0xFF38BDF8) else Color(0xB8F3E6CA)
-                val dotCol = if (hi) Color(0xFF38BDF8) else Color(0xFFF3E6CA)
-                val bgCol = if (hi) Color(0xF00C4A6E) else Color(0xDB0D1927)
-                val borderCol = if (hi) Color(0xFF38BDF8) else Color(0x8CF3E6CA)
-                val accentCol = if (hi) Color(0xFF38BDF8) else Color(0xFFE7CE9B)
-                val textCol = if (hi) Color(0xFFFFFFFF) else Color(0xFFF8F1E1)
-                val subTextCol = if (hi) Color(0xFFE0F2FE) else Color(0xFFCBD5E1)
-                val shadowCol = Color(0x45000000)
+                val haloCol = if (isDarkTheme) Color(0x99060C14) else Color(0xB8E2EBF3)
+                val leaderCol = if (isDarkTheme) {
+                    if (hi) Color(0xFF38BDF8) else Color(0xB8F3E6CA)
+                } else {
+                    if (hi) Color(0xFF0369A1) else Color(0xC2334155)
+                }
+                val dotCol = if (isDarkTheme) {
+                    if (hi) Color(0xFF38BDF8) else Color(0xFFF3E6CA)
+                } else {
+                    if (hi) Color(0xFF0369A1) else Color(0xFF1E293B)
+                }
+                val bgCol = if (isDarkTheme) {
+                    if (hi) Color(0xF00C4A6E) else Color(0xDB0D1927)
+                } else {
+                    if (hi) Color(0xF20369A1) else Color(0xEBFFFFFF)
+                }
+                val borderCol = if (isDarkTheme) {
+                    if (hi) Color(0xFF38BDF8) else Color(0x8CF3E6CA)
+                } else {
+                    if (hi) Color(0xFF075985) else Color(0x66475569)
+                }
+                val accentCol = if (isDarkTheme) {
+                    if (hi) Color(0xFF38BDF8) else Color(0xFFE7CE9B)
+                } else {
+                    if (hi) Color(0xFFBAE6FD) else Color(0xFFB45309)
+                }
+                val textCol = if (isDarkTheme) {
+                    if (hi) Color(0xFFFFFFFF) else Color(0xFFF8F1E1)
+                } else {
+                    if (hi) Color(0xFFFFFFFF) else Color(0xFF0F172A)
+                }
+                val subTextCol = if (isDarkTheme) {
+                    if (hi) Color(0xFFE0F2FE) else Color(0xFFCBD5E1)
+                } else {
+                    if (hi) Color(0xFFE0F2FE) else Color(0xFF475569)
+                }
+                val shadowCol = if (isDarkTheme) Color(0x45000000) else Color(0x240F172A)
 
                 val edgeX = if (isLeft) rect.right else rect.left
                 val elbowX = if (isLeft) {
@@ -601,7 +639,7 @@ private fun BoneLabelsOverlay(
 
                 // Exact bone pin dot with contrasting outer halo ring
                 drawCircle(
-                    color = Color(0xEE081018),
+                    color = if (isDarkTheme) Color(0xEE081018) else Color(0xEEFFFFFF),
                     radius = if (hi) dotRadius * 1.85f else dotRadius * 1.45f,
                     center = Offset(lbl.screenX, lbl.screenY)
                 )

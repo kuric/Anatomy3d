@@ -82,6 +82,7 @@ import com.example.ui.AtlasUiState
 import com.example.ui.components.AtlasArtwork
 import com.example.ui.components.CategoryBadge
 import com.example.ui.components.GlassSurface
+import com.example.ui.components.ThemeToggleButton
 import com.example.ui.theme.AtlasBoneIvory
 import com.example.ui.theme.AtlasCellTeal
 import com.example.ui.theme.AtlasConnectivePearl
@@ -212,28 +213,34 @@ fun Atlas3DScreen(
                         )
                     }
 
-                    // Clear active interaction / organ isolation badge
-                    if (state.activeInteractionTitle != null || state.hasActiveOrganIsolation) {
-                        GlassSurface(
-                            shape = CircleShape,
-                            color = dockBg,
-                            borderColor = dockBorder
-                        ) {
-                            IconButton(
-                                onClick = {
-                                    onClearOrganIsolation()
-                                    onClearSelection()
-                                },
-                                modifier = Modifier.testTag("clear_interaction_button")
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        // Clear active interaction / organ isolation badge
+                        if (state.activeInteractionTitle != null || state.hasActiveOrganIsolation) {
+                            GlassSurface(
+                                shape = CircleShape,
+                                color = dockBg,
+                                borderColor = dockBorder
                             ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Close,
-                                    contentDescription = stringResource(R.string.action_show_all),
-                                    tint = AtlasTextPrimary,
-                                    modifier = Modifier.size(20.dp)
-                                )
+                                IconButton(
+                                    onClick = {
+                                        onClearOrganIsolation()
+                                        onClearSelection()
+                                    },
+                                    modifier = Modifier.testTag("clear_interaction_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Close,
+                                        contentDescription = stringResource(R.string.action_show_all),
+                                        tint = AtlasTextPrimary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
                             }
                         }
+                        ThemeToggleButton()
                     }
                 }
 

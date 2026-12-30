@@ -109,6 +109,17 @@ class AnatomyViewModel(application: Application) : AndroidViewModel(application)
     )
     val completedRoadmapStepIds: StateFlow<Set<String>> = _completedRoadmapStepIds.asStateFlow()
 
+    private val _isDarkTheme = MutableStateFlow(
+        prefs.getBoolean("is_dark_theme", true)
+    )
+    val isDarkTheme: StateFlow<Boolean> = _isDarkTheme.asStateFlow()
+
+    fun toggleTheme() {
+        val next = !_isDarkTheme.value
+        _isDarkTheme.value = next
+        prefs.edit().putBoolean("is_dark_theme", next).apply()
+    }
+
     private fun loadInitialQuizState(): QuizUiState {
         return QuizUiState(
             totalQuizzesCompleted = prefs.getInt("total_completed", 0),

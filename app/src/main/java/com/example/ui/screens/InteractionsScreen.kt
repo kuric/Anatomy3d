@@ -47,6 +47,7 @@ import com.example.data.AnatomyRepository
 import com.example.data.SystemInteraction
 import com.example.data.TissueInfo
 import com.example.ui.components.AtlasArtwork
+import com.example.ui.components.ThemeToggleButton
 import com.example.ui.theme.AtlasCellTeal
 import com.example.ui.theme.AtlasCyan
 import com.example.ui.theme.AtlasGlassBorder
@@ -77,25 +78,35 @@ fun InteractionsScreen(
                 .padding(horizontal = 20.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = if (selectedTab == 0) {
-                        stringResource(R.string.nav_interactions)
-                    } else {
-                        stringResource(R.string.tab_tissues)
-                    },
-                    style = MaterialTheme.typography.displaySmall,
-                    color = AtlasTextPrimary
-                )
-                Text(
-                    text = if (selectedTab == 0) {
-                        "Як скелет, внутрішні органи, тканини та клітини працюють як єдина жива система"
-                    } else {
-                        "Детальна гістологія: клітини, матрикс, функції та регенерація тканин людини"
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = AtlasTextSecondary
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = if (selectedTab == 0) {
+                            stringResource(R.string.nav_interactions)
+                        } else {
+                            stringResource(R.string.tab_tissues)
+                        },
+                        style = MaterialTheme.typography.displaySmall,
+                        color = AtlasTextPrimary
+                    )
+                    Text(
+                        text = if (selectedTab == 0) {
+                            "Як скелет, внутрішні органи, тканини та клітини працюють як єдина жива система"
+                        } else {
+                            "Детальна гістологія: клітини, матрикс, функції та регенерація тканин людини"
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = AtlasTextSecondary
+                    )
+                }
+                ThemeToggleButton()
             }
 
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {

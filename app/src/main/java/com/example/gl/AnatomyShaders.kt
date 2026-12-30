@@ -18,16 +18,26 @@ object AnatomyShaders {
         precision mediump float;
         varying vec2 vUv;
         uniform float uIsCellMode;
+        uniform float uIsLightTheme;
         void main() {
             vec2 centered = (vUv - vec2(0.5, 0.52)) * vec2(1.12, 0.90);
             float dist = length(centered);
             float glow = 1.0 - smoothstep(0.0, 0.94, dist);
-            vec3 edgeCol = vec3(0.028, 0.045, 0.075);
-            vec3 bodyCenter = vec3(0.088, 0.148, 0.228);
-            vec3 cellCenter = vec3(0.055, 0.160, 0.210);
-            vec3 col = mix(edgeCol, mix(bodyCenter, cellCenter, uIsCellMode), glow * 0.88);
             float lowerShade = smoothstep(0.0, 0.30, vUv.y);
-            col *= (0.85 + 0.15 * lowerShade);
+
+            vec3 darkEdge = vec3(0.028, 0.045, 0.075);
+            vec3 darkBody = vec3(0.088, 0.148, 0.228);
+            vec3 darkCell = vec3(0.055, 0.160, 0.210);
+            vec3 darkCol = mix(darkEdge, mix(darkBody, darkCell, uIsCellMode), glow * 0.88);
+            darkCol *= (0.85 + 0.15 * lowerShade);
+
+            vec3 lightEdge = vec3(0.67, 0.74, 0.83);
+            vec3 lightBody = vec3(0.84, 0.89, 0.94);
+            vec3 lightCell = vec3(0.76, 0.88, 0.90);
+            vec3 lightCol = mix(lightEdge, mix(lightBody, lightCell, uIsCellMode), glow * 0.92);
+            lightCol *= (0.94 + 0.06 * lowerShade);
+
+            vec3 col = mix(darkCol, lightCol, uIsLightTheme);
             gl_FragColor = vec4(col, 1.0);
         }
     """

@@ -12,9 +12,12 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ViewInAr
@@ -24,6 +27,7 @@ import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.ViewInAr
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -61,6 +65,36 @@ import com.example.ui.theme.AtlasOrganCoral
 import com.example.ui.theme.AtlasSlateDeep
 import com.example.ui.theme.AtlasTextPrimary
 import com.example.ui.theme.AtlasTextSecondary
+import com.example.ui.theme.LocalIsDarkTheme
+import com.example.ui.theme.LocalOnToggleTheme
+
+@Composable
+fun ThemeToggleButton(
+    modifier: Modifier = Modifier
+) {
+    val isDark = LocalIsDarkTheme.current
+    val onToggle = LocalOnToggleTheme.current
+    Surface(
+        modifier = modifier,
+        shape = CircleShape,
+        color = AtlasGlass,
+        border = BorderStroke(1.dp, AtlasGlassBorder)
+    ) {
+        IconButton(
+            onClick = onToggle,
+            modifier = Modifier.testTag("theme_toggle_button")
+        ) {
+            Icon(
+                imageVector = if (isDark) Icons.Filled.LightMode else Icons.Filled.DarkMode,
+                contentDescription = stringResource(
+                    if (isDark) R.string.action_theme_light else R.string.action_theme_dark
+                ),
+                tint = AtlasCyan,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
 
 @Composable
 fun AtlasArtwork(

@@ -86,6 +86,7 @@ import com.example.data.QuizResultRecord
 import com.example.gl.AnatomyGLView
 import com.example.gl.HighlightOverride
 import com.example.ui.QuizUiState
+import com.example.ui.components.ThemeToggleButton
 import com.example.ui.theme.AtlasBoneIvory
 import com.example.ui.theme.AtlasCellTeal
 import com.example.ui.theme.AtlasCyan
@@ -177,17 +178,27 @@ private fun QuizHubView(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = "Екзамен і тести",
-                    style = MaterialTheme.typography.displaySmall,
-                    color = AtlasTextPrimary
-                )
-                Text(
-                    text = "Повний курс анатомії, клітин, імунології, мікробіології, вірусів і фагів",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = AtlasTextSecondary
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Екзамен і тести",
+                        style = MaterialTheme.typography.displaySmall,
+                        color = AtlasTextPrimary
+                    )
+                    Text(
+                        text = "Повний курс анатомії, клітин, імунології, мікробіології, вірусів і фагів",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = AtlasTextSecondary
+                    )
+                }
+                ThemeToggleButton()
             }
         }
 

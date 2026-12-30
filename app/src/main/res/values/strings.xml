@@ -78,4 +78,6 @@
     <string name="textbook_prev_lesson">Попередній</string>
     <string name="textbook_next_lesson">Наступний</string>
     <string name="textbook_search_hint">Пошук теми, органели або процесу…</string>
+    <string name="action_theme_light">Увімкнути світлу тему</string>
+    <string name="action_theme_dark">Увімкнути темну тему</string>
 </resources>

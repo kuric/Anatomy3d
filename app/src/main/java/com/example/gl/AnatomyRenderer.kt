@@ -35,6 +35,7 @@ class AnatomyRenderer : GLSurfaceView.Renderer {
 
     private var bgPosLoc = 0
     private var bgIsCellLoc = 0
+    private var bgIsLightThemeLoc = 0
 
     private var posLoc = 0
     private var normLoc = 0
@@ -106,6 +107,7 @@ class AnatomyRenderer : GLSurfaceView.Renderer {
     @Volatile var isIsolated: Boolean = false
     @Volatile var autoRotate: Boolean = false
     @Volatile var customHighlights: Map<String, HighlightOverride> = emptyMap()
+    @Volatile var isLightTheme: Boolean = false
 
     private var lastFrameMs = 0L
     private var startMs = 0L
@@ -122,6 +124,7 @@ class AnatomyRenderer : GLSurfaceView.Renderer {
         bgProgram = AnatomyShaders.linkProgram(AnatomyShaders.BG_VERTEX_SHADER, AnatomyShaders.BG_FRAGMENT_SHADER)
         bgPosLoc = GLES20.glGetAttribLocation(bgProgram, "aPosition")
         bgIsCellLoc = GLES20.glGetUniformLocation(bgProgram, "uIsCellMode")
+        bgIsLightThemeLoc = GLES20.glGetUniformLocation(bgProgram, "uIsLightTheme")
 
         meshProgram = AnatomyShaders.linkProgram(AnatomyShaders.MESH_VERTEX_SHADER, AnatomyShaders.MESH_FRAGMENT_SHADER)
         posLoc = GLES20.glGetAttribLocation(meshProgram, "aPosition")
@@ -227,6 +230,7 @@ class AnatomyRenderer : GLSurfaceView.Renderer {
         GLES20.glDisable(GLES20.GL_DEPTH_TEST)
         GLES20.glUseProgram(bgProgram)
         GLES20.glUniform1f(bgIsCellLoc, if (layerMode == LayerMode.CELL) 1f else 0f)
+        GLES20.glUniform1f(bgIsLightThemeLoc, if (isLightTheme) 1f else 0f)
         GLES20.glEnableVertexAttribArray(bgPosLoc)
         GLES20.glVertexAttribPointer(bgPosLoc, 2, GLES20.GL_FLOAT, false, 0, bgQuadBuffer)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)

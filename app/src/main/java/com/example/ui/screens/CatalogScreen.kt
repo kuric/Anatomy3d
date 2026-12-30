@@ -47,6 +47,7 @@ import com.example.data.AnatomyRepository
 import com.example.gl.BoneLabelRegistry
 import com.example.ui.components.AtlasArtwork
 import com.example.ui.components.CategoryBadge
+import com.example.ui.components.ThemeToggleButton
 import com.example.ui.theme.AtlasBoneIvory
 import com.example.ui.theme.AtlasCyan
 import com.example.ui.theme.AtlasGlassBorder
@@ -86,11 +87,18 @@ fun CatalogScreen(
                 .padding(horizontal = 20.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                text = stringResource(R.string.nav_catalog),
-                style = MaterialTheme.typography.displaySmall,
-                color = AtlasTextPrimary
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = stringResource(R.string.nav_catalog),
+                    style = MaterialTheme.typography.displaySmall,
+                    color = AtlasTextPrimary
+                )
+                ThemeToggleButton()
+            }
 
             OutlinedTextField(
                 value = searchQuery,
