@@ -32,12 +32,16 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Science
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.foundation.text.KeyboardActions
@@ -175,12 +179,12 @@ private fun QuizHubView(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = "Вікторини",
+                    text = "Екзамен і тести",
                     style = MaterialTheme.typography.displaySmall,
                     color = AtlasTextPrimary
                 )
                 Text(
-                    text = "Перевір знання кісток, розташування органів та їхніх функцій у 3D",
+                    text = "Повний курс анатомії, клітин, імунології, мікробіології, вірусів і фагів",
                     style = MaterialTheme.typography.bodyMedium,
                     color = AtlasTextSecondary
                 )
@@ -313,10 +317,12 @@ private fun QuizHubView(
             )
         }
 
-        val visibleCategories = if (state.selectedMode == QuizMode.TYPE_LATIN) {
-            listOf(QuizCategory.BONE_NAMES)
-        } else {
-            QuizCategory.entries
+        val visibleCategories = QuizCategory.entries.filter { cat ->
+            if (state.selectedMode == QuizMode.TYPE_LATIN) {
+                cat == QuizCategory.BONE_NAMES
+            } else {
+                AnatomyRepository.quizCountFor(cat, state.selectedMode) > 0
+            }
         }
         items(visibleCategories) { category ->
             val count = AnatomyRepository.quizCountFor(category, state.selectedMode)
@@ -325,6 +331,10 @@ private fun QuizHubView(
                 QuizCategory.BONE_NAMES -> Icons.Filled.Biotech to AtlasBoneIvory
                 QuizCategory.ORGAN_LOCATION -> Icons.Filled.LocationOn to AtlasOrganCoral
                 QuizCategory.ORGAN_FUNCTIONS -> Icons.Filled.Lightbulb to AtlasCellTeal
+                QuizCategory.NEURO_MUSCLES_TISSUES -> Icons.Filled.Psychology to Color(0xFFA78BFA)
+                QuizCategory.MICROBIOLOGY -> Icons.Filled.Science to Color(0xFF10B981)
+                QuizCategory.VIROLOGY_GENETICS -> Icons.Filled.Shield to Color(0xFF818CF8)
+                QuizCategory.IMMUNOLOGY -> Icons.Filled.HealthAndSafety to Color(0xFF34D399)
             }
             QuizCategoryCard(
                 category = category,

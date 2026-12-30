@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,12 +38,10 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RotateRight
-import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.ZoomIn
@@ -116,7 +115,6 @@ fun Atlas3DScreen(
     onIsolateSelectedOrgan: () -> Unit,
     onToggleAutoRotate: () -> Unit,
     onToggleBoneLabels: () -> Unit,
-    onTogglePosterMode: () -> Unit,
     onToggleIsolate: () -> Unit,
     onPartSelected: (String?) -> Unit,
     onPartHovered: (String?) -> Unit,
@@ -137,16 +135,15 @@ fun Atlas3DScreen(
         BackHandler { onClearSelection() }
     }
 
-    val isPosterLight = state.lightPosterMode && state.layerMode != LayerMode.CELL
-    val menuBg = if (isPosterLight) Color(0xFFF6EFE1) else AtlasSurfaceElevated
-    val menuBorder = if (isPosterLight) Color(0xFFCBBBA2) else AtlasGlassBorder
-    val dockBg = if (isPosterLight) Color(0xF0FFFDF7) else AtlasGlass
-    val dockBorder = if (isPosterLight) Color(0xFF94836E) else AtlasGlassBorder
+    val menuBg = AtlasSurfaceElevated
+    val menuBorder = AtlasGlassBorder
+    val dockBg = AtlasGlass
+    val dockBorder = AtlasGlassBorder
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(if (isPosterLight) Color(0xFFEDE3D1) else AtlasObsidian)
+            .background(AtlasObsidian)
             .statusBarsPadding()
     ) {
         // 1. Dedicated Top Menu Bar (strictly above the 3D viewport)
@@ -177,23 +174,20 @@ fun Atlas3DScreen(
                                 text = stringResource(R.string.app_name),
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isPosterLight) Color(0xFF141B24) else AtlasTextPrimary
+                                color = AtlasTextPrimary
                             )
                             if (state.layerMode != LayerMode.CELL && state.showSkeleton) {
                                 Surface(
                                     shape = CircleShape,
-                                    color = if (isPosterLight) Color(0xFF1E3A5F).copy(alpha = 0.12f) else AtlasCyan.copy(alpha = 0.16f),
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (isPosterLight) Color(0xFF1E3A5F).copy(alpha = 0.35f) else AtlasCyan.copy(alpha = 0.45f)
-                                    ),
+                                    color = AtlasCyan.copy(alpha = 0.16f),
+                                    border = BorderStroke(1.dp, AtlasCyan.copy(alpha = 0.45f)),
                                     modifier = Modifier.testTag("bone_count_badge")
                                 ) {
                                     Text(
                                         text = "206 кісток",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = if (isPosterLight) Color(0xFF1E3A5F) else AtlasCyan,
+                                        color = AtlasCyan,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                     )
                                 }
@@ -208,12 +202,10 @@ fun Atlas3DScreen(
                                 else -> stringResource(R.string.hint_gesture)
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = when {
-                                state.activeInteractionTitle != null || state.hasActiveOrganIsolation -> {
-                                    if (isPosterLight) Color(0xFF0F766E) else AtlasCellTeal
-                                }
-                                isPosterLight -> Color(0xFF334155)
-                                else -> AtlasTextSecondary
+                            color = if (state.activeInteractionTitle != null || state.hasActiveOrganIsolation) {
+                                AtlasCellTeal
+                            } else {
+                                AtlasTextSecondary
                             },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -237,7 +229,7 @@ fun Atlas3DScreen(
                                 Icon(
                                     imageVector = Icons.Filled.Close,
                                     contentDescription = stringResource(R.string.action_show_all),
-                                    tint = if (isPosterLight) Color(0xFF141B24) else AtlasTextPrimary,
+                                    tint = AtlasTextPrimary,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -245,11 +237,7 @@ fun Atlas3DScreen(
                     }
                 }
 
-            val chipBg = if (isPosterLight) Color(0xF5FFFDF8) else AtlasGlass
-            val chipText = if (isPosterLight) Color(0xFF1E293B) else AtlasTextSecondary
-            val chipBorder = if (isPosterLight) Color(0xFF94836E) else AtlasGlassBorder
-
-            // Layer chips row: key poster controls (Layers, Latin, Poster) always come FIRST
+            // Clean compact top chip row: Шари + primary scene modes (all toggles live inside Шари)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -275,146 +263,18 @@ fun Atlas3DScreen(
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
-                            containerColor = chipBg,
-                            labelColor = if (isPosterLight) Color(0xFF0369A1) else AtlasCyan,
-                            iconColor = if (isPosterLight) Color(0xFF0369A1) else AtlasCyan,
-                            selectedContainerColor = if (isPosterLight) Color(0xFF0369A1) else AtlasCyan,
-                            selectedLabelColor = if (isPosterLight) Color.White else AtlasObsidian,
-                            selectedLeadingIconColor = if (isPosterLight) Color.White else AtlasObsidian
+                            containerColor = AtlasGlass,
+                            labelColor = AtlasCyan,
+                            iconColor = AtlasCyan,
+                            selectedContainerColor = AtlasCyan,
+                            selectedLabelColor = AtlasObsidian,
+                            selectedLeadingIconColor = AtlasObsidian
                         ),
                         border = FilterChipDefaults.filterChipBorder(
                             enabled = true,
                             selected = state.isLayersPanelOpen,
-                            borderColor = if (isPosterLight) Color(0xFF0369A1).copy(alpha = 0.6f) else AtlasCyan.copy(alpha = 0.55f),
-                            selectedBorderColor = if (isPosterLight) Color(0xFF0369A1) else AtlasCyan
-                        )
-                    )
-                    FilterChip(
-                        selected = state.showBoneLabels,
-                        onClick = onToggleBoneLabels,
-                        modifier = Modifier.testTag("toggle_latin_labels_chip"),
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Filled.TextFields,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        },
-                        label = {
-                            Text(
-                                text = stringResource(R.string.label_latin_pins),
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = chipBg,
-                            labelColor = chipText,
-                            iconColor = chipText,
-                            selectedContainerColor = if (isPosterLight) Color(0xFF1E3A5F) else AtlasBoneIvory.copy(alpha = 0.28f),
-                            selectedLabelColor = if (isPosterLight) Color.White else AtlasBoneIvory,
-                            selectedLeadingIconColor = if (isPosterLight) Color.White else AtlasBoneIvory
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = state.showBoneLabels,
-                            borderColor = chipBorder,
-                            selectedBorderColor = if (isPosterLight) Color(0xFF1E3A5F) else AtlasBoneIvory.copy(alpha = 0.85f)
-                        )
-                    )
-                    FilterChip(
-                        selected = state.lightPosterMode,
-                        onClick = onTogglePosterMode,
-                        modifier = Modifier.testTag("toggle_poster_mode_chip"),
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Filled.LightMode,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        },
-                        label = {
-                            Text(
-                                text = stringResource(R.string.label_poster_mode),
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = chipBg,
-                            labelColor = chipText,
-                            iconColor = chipText,
-                            selectedContainerColor = Color(0xFF8C5828),
-                            selectedLabelColor = Color.White,
-                            selectedLeadingIconColor = Color.White
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = state.lightPosterMode,
-                            borderColor = chipBorder,
-                            selectedBorderColor = Color(0xFF6E431B)
-                        )
-                    )
-                    FilterChip(
-                        selected = state.showMuscles,
-                        onClick = onToggleMuscles,
-                        modifier = Modifier.testTag("quick_toggle_muscles_chip"),
-                        leadingIcon = {
-                            Icon(
-                                imageVector = if (state.showMuscles) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        },
-                        label = {
-                            Text(
-                                text = stringResource(R.string.layer_muscles),
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = chipBg,
-                            labelColor = chipText,
-                            iconColor = chipText,
-                            selectedContainerColor = if (isPosterLight) Color(0xFF9F1239) else AtlasMuscleCrimson.copy(alpha = 0.28f),
-                            selectedLabelColor = if (isPosterLight) Color.White else AtlasMuscleCrimson,
-                            selectedLeadingIconColor = if (isPosterLight) Color.White else AtlasMuscleCrimson
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = state.showMuscles,
-                            borderColor = chipBorder,
-                            selectedBorderColor = if (isPosterLight) Color(0xFF881337) else AtlasMuscleCrimson.copy(alpha = 0.72f)
-                        )
-                    )
-                    FilterChip(
-                        selected = state.showConnective,
-                        onClick = onToggleConnective,
-                        modifier = Modifier.testTag("quick_toggle_connective_chip"),
-                        leadingIcon = {
-                            Icon(
-                                imageVector = if (state.showConnective) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        },
-                        label = {
-                            Text(
-                                text = stringResource(R.string.layer_connective),
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = chipBg,
-                            labelColor = chipText,
-                            iconColor = chipText,
-                            selectedContainerColor = if (isPosterLight) Color(0xFF0369A1) else AtlasConnectivePearl.copy(alpha = 0.24f),
-                            selectedLabelColor = if (isPosterLight) Color.White else AtlasConnectivePearl,
-                            selectedLeadingIconColor = if (isPosterLight) Color.White else AtlasConnectivePearl
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = state.showConnective,
-                            borderColor = chipBorder,
-                            selectedBorderColor = if (isPosterLight) Color(0xFF075985) else AtlasConnectivePearl.copy(alpha = 0.72f)
+                            borderColor = AtlasCyan.copy(alpha = 0.55f),
+                            selectedBorderColor = AtlasCyan
                         )
                     )
                 }
@@ -422,28 +282,24 @@ fun Atlas3DScreen(
                 LayerChip(
                     label = stringResource(R.string.layer_all),
                     selected = state.layerMode == LayerMode.ALL && !state.hasActiveOrganIsolation,
-                    lightMode = isPosterLight,
                     testTag = "layer_chip_all",
                     onClick = { onSetLayer(LayerMode.ALL) }
                 )
                 LayerChip(
                     label = stringResource(R.string.layer_skeleton),
                     selected = state.layerMode == LayerMode.SKELETON,
-                    lightMode = isPosterLight,
                     testTag = "layer_chip_skeleton",
                     onClick = { onSetLayer(LayerMode.SKELETON) }
                 )
                 LayerChip(
                     label = stringResource(R.string.layer_organs),
                     selected = state.layerMode == LayerMode.ORGANS,
-                    lightMode = isPosterLight,
                     testTag = "layer_chip_organs",
                     onClick = { onSetLayer(LayerMode.ORGANS) }
                 )
                 LayerChip(
                     label = stringResource(R.string.layer_cell),
                     selected = state.layerMode == LayerMode.CELL,
-                    lightMode = isPosterLight,
                     testTag = "layer_chip_cell",
                     onClick = { onSetLayer(LayerMode.CELL) }
                 )
@@ -454,7 +310,6 @@ fun Atlas3DScreen(
         HorizontalDivider(thickness = 1.dp, color = menuBorder)
 
         // 2. Separate, Dedicated 3D Skeleton Viewport (strictly below the menu bar)
-        val isPosterLightDock = isPosterLight
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -483,7 +338,6 @@ fun Atlas3DScreen(
                 isIsolated = state.isIsolated,
                 autoRotate = state.autoRotate,
                 showBoneLabels = state.showBoneLabels,
-                lightPosterMode = state.lightPosterMode,
                 cameraCommand = state.cameraCommand,
                 onPartSelected = onPartSelected,
                 onPartHovered = onPartHovered,
@@ -521,7 +375,7 @@ fun Atlas3DScreen(
                     Text(
                         text = "Режим руху (перетягування скелета)",
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (isPosterLightDock) Color(0xFF0369A1) else AtlasCyan,
+                        color = AtlasCyan,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                     )
                 }
@@ -549,7 +403,6 @@ fun Atlas3DScreen(
                             stringResource(R.string.mode_pan)
                         },
                         active = state.toolMode == InteractionTool.PAN,
-                        lightMode = isPosterLightDock,
                         testTag = "tool_toggle_button",
                         onClick = {
                             val next = if (state.toolMode == InteractionTool.ORBIT) InteractionTool.PAN else InteractionTool.ORBIT
@@ -559,21 +412,18 @@ fun Atlas3DScreen(
                     ToolDockButton(
                         icon = Icons.Filled.Add,
                         contentDescription = stringResource(R.string.action_zoom_in),
-                        lightMode = isPosterLightDock,
                         testTag = "zoom_in_button",
                         onClick = { onZoomStep(true) }
                     )
                     ToolDockButton(
                         icon = Icons.Filled.Remove,
                         contentDescription = stringResource(R.string.action_zoom_out),
-                        lightMode = isPosterLightDock,
                         testTag = "zoom_out_button",
                         onClick = { onZoomStep(false) }
                     )
                     ToolDockButton(
                         icon = Icons.Filled.CenterFocusStrong,
                         contentDescription = stringResource(R.string.action_reset_view),
-                        lightMode = isPosterLightDock,
                         testTag = "reset_camera_button",
                         onClick = onResetCamera
                     )
@@ -581,7 +431,6 @@ fun Atlas3DScreen(
                         icon = Icons.Filled.Layers,
                         contentDescription = stringResource(R.string.action_layers),
                         active = state.isLayersPanelOpen,
-                        lightMode = isPosterLightDock,
                         testTag = "dock_layers_button",
                         onClick = { onToggleLayersPanel(null) }
                     )
@@ -589,18 +438,44 @@ fun Atlas3DScreen(
                         icon = Icons.Filled.Refresh,
                         contentDescription = stringResource(R.string.action_auto_rotate),
                         active = state.autoRotate,
-                        lightMode = isPosterLightDock,
                         testTag = "auto_rotate_button",
                         onClick = onToggleAutoRotate
                     )
                 }
             }
+
+            // Floating Layers Panel overlay — stays inside the 3D Box so the skeleton area NEVER shrinks
+            androidx.compose.animation.AnimatedVisibility(
+                visible = state.isLayersPanelOpen && state.layerMode != LayerMode.CELL,
+                enter = slideInVertically { it / 2 } + fadeIn(),
+                exit = slideOutVertically { it / 2 } + fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .widthIn(max = 520.dp)
+                    .padding(horizontal = 10.dp, vertical = 10.dp)
+            ) {
+                LayersPanelSheet(
+                    state = state,
+                    onToggleSkeleton = onToggleSkeleton,
+                    onToggleMuscles = onToggleMuscles,
+                    onToggleConnective = onToggleConnective,
+                    onToggleOrgans = onToggleOrgans,
+                    onSetSkeletonAlpha = onSetXrayAlpha,
+                    onSetMuscleAlpha = onSetMuscleAlpha,
+                    onSetConnectiveAlpha = onSetConnectiveAlpha,
+                    onSetOrgansAlpha = onSetOrgansAlpha,
+                    onToggleOrganIsolation = onToggleOrganIsolation,
+                    onIsolateGroup = onIsolateOrganGroup,
+                    onClearOrganIsolation = onClearOrganIsolation,
+                    onToggleBoneLabels = onToggleBoneLabels,
+                    onClose = { onToggleLayersPanel(false) }
+                )
+            }
         }
 
-        // 3. Bottom Docked Zone (strictly below the 3D viewport — never covers feet!)
-        val hasBottomPanel = (state.isLayersPanelOpen && state.layerMode != LayerMode.CELL) ||
-            (!state.isLayersPanelOpen && state.selectedPart != null) ||
-            (!state.isLayersPanelOpen && state.selectedPart == null && state.showSkeleton && state.layerMode != LayerMode.CELL)
+        // 3. Bottom Docked Zone (strictly below the 3D viewport — height never shifts when Layers opens!)
+        val hasBottomPanel = state.selectedPart != null ||
+            (state.selectedPart == null && state.showSkeleton && state.layerMode != LayerMode.CELL)
 
         if (hasBottomPanel) {
             HorizontalDivider(thickness = 1.dp, color = menuBorder)
@@ -614,9 +489,9 @@ fun Atlas3DScreen(
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Bone X-ray transparency slider (when both panel & detail sheet are closed)
+                    // Bone X-ray transparency slider (kept stable even when Layers overlay opens)
                     AnimatedVisibility(
-                        visible = !state.isLayersPanelOpen && state.selectedPart == null && state.showSkeleton && state.layerMode != LayerMode.CELL,
+                        visible = state.selectedPart == null && state.showSkeleton && state.layerMode != LayerMode.CELL,
                         enter = fadeIn(),
                         exit = fadeOut()
                     ) {
@@ -630,13 +505,13 @@ fun Atlas3DScreen(
                             Icon(
                                 imageVector = Icons.Filled.Visibility,
                                 contentDescription = null,
-                                tint = if (isPosterLightDock) Color(0xFF6E431B) else AtlasBoneIvory,
+                                tint = AtlasBoneIvory,
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
                                 text = stringResource(R.string.label_xray),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (isPosterLightDock) Color(0xFF1E293B) else AtlasTextSecondary
+                                color = AtlasTextSecondary
                             )
                             Slider(
                                 value = state.boneXrayAlpha,
@@ -646,40 +521,17 @@ fun Atlas3DScreen(
                                     .weight(1f)
                                     .testTag("xray_slider"),
                                 colors = SliderDefaults.colors(
-                                    thumbColor = if (isPosterLightDock) Color(0xFF0284C7) else AtlasCyan,
-                                    activeTrackColor = if (isPosterLightDock) Color(0xFF0284C7) else AtlasCyan,
-                                    inactiveTrackColor = if (isPosterLightDock) Color(0xFFD6CBB8) else AtlasGlassBorder
+                                    thumbColor = AtlasCyan,
+                                    activeTrackColor = AtlasCyan,
+                                    inactiveTrackColor = AtlasGlassBorder
                                 )
                             )
                         }
                     }
 
-                    // Layered 3D Controls & Organ Isolation Panel
-                    AnimatedVisibility(
-                        visible = state.isLayersPanelOpen && state.layerMode != LayerMode.CELL,
-                        enter = slideInVertically { it / 2 } + fadeIn(),
-                        exit = slideOutVertically { it / 2 } + fadeOut()
-                    ) {
-                        LayersPanelSheet(
-                            state = state,
-                            onToggleSkeleton = onToggleSkeleton,
-                            onToggleMuscles = onToggleMuscles,
-                            onToggleConnective = onToggleConnective,
-                            onToggleOrgans = onToggleOrgans,
-                            onSetSkeletonAlpha = onSetXrayAlpha,
-                            onSetMuscleAlpha = onSetMuscleAlpha,
-                            onSetConnectiveAlpha = onSetConnectiveAlpha,
-                            onSetOrgansAlpha = onSetOrgansAlpha,
-                            onToggleOrganIsolation = onToggleOrganIsolation,
-                            onIsolateGroup = onIsolateOrganGroup,
-                            onClearOrganIsolation = onClearOrganIsolation,
-                            onClose = { onToggleLayersPanel(false) }
-                        )
-                    }
-
                     // Selected Bone / Muscle / Organ / Cell Organelle Card
                     AnimatedVisibility(
-                        visible = !state.isLayersPanelOpen && state.selectedPart != null,
+                        visible = state.selectedPart != null,
                         enter = slideInVertically { it / 2 } + fadeIn(),
                         exit = slideOutVertically { it / 2 } + fadeOut()
                     ) {
@@ -712,7 +564,6 @@ fun Atlas3DScreen(
 private fun LayerChip(
     label: String,
     selected: Boolean,
-    lightMode: Boolean = false,
     testTag: String,
     onClick: () -> Unit
 ) {
@@ -728,16 +579,16 @@ private fun LayerChip(
             )
         },
         colors = FilterChipDefaults.filterChipColors(
-            containerColor = if (lightMode) Color(0xF5FFFDF8) else AtlasGlass,
-            labelColor = if (lightMode) Color(0xFF1E293B) else AtlasTextSecondary,
-            selectedContainerColor = if (lightMode) Color(0xFF0F4C5C) else AtlasCyan,
-            selectedLabelColor = if (lightMode) Color.White else AtlasObsidian
+            containerColor = AtlasGlass,
+            labelColor = AtlasTextSecondary,
+            selectedContainerColor = AtlasCyan,
+            selectedLabelColor = AtlasObsidian
         ),
         border = FilterChipDefaults.filterChipBorder(
             enabled = true,
             selected = selected,
-            borderColor = if (lightMode) Color(0xFF94836E) else AtlasGlassBorder,
-            selectedBorderColor = if (lightMode) Color(0xFF0F4C5C) else AtlasCyan
+            borderColor = AtlasGlassBorder,
+            selectedBorderColor = AtlasCyan
         )
     )
 }
@@ -747,7 +598,6 @@ private fun ToolDockButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     contentDescription: String,
     active: Boolean = false,
-    lightMode: Boolean = false,
     testTag: String,
     onClick: () -> Unit
 ) {
@@ -759,24 +609,13 @@ private fun ToolDockButton(
             modifier = Modifier
                 .size(34.dp)
                 .clip(CircleShape)
-                .background(
-                    when {
-                        active && lightMode -> Color(0xFF0284C7).copy(alpha = 0.16f)
-                        active -> AtlasCyan.copy(alpha = 0.24f)
-                        else -> Color.Transparent
-                    }
-                ),
+                .background(if (active) AtlasCyan.copy(alpha = 0.24f) else Color.Transparent),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
-                tint = when {
-                    active && lightMode -> Color(0xFF0284C7)
-                    active -> AtlasCyan
-                    lightMode -> Color(0xFF1E293B)
-                    else -> AtlasTextPrimary
-                },
+                tint = if (active) AtlasCyan else AtlasTextPrimary,
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -1007,6 +846,32 @@ private fun SelectedPartSheet(
                     style = MaterialTheme.typography.bodyMedium,
                     color = AtlasTextPrimary
                 )
+
+                if (part.purposeSummary.isNotBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = accent.copy(alpha = 0.10f),
+                        border = BorderStroke(1.dp, accent.copy(alpha = 0.35f))
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.section_purpose),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = accent
+                            )
+                            Text(
+                                text = part.purposeSummary,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = AtlasTextPrimary
+                            )
+                        }
+                    }
+                }
 
                 val subBonesLatin = BoneLabelRegistry.subBonesLatinFor(part.id)
                 if (subBonesLatin.isNotEmpty()) {

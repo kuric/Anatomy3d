@@ -1,6 +1,6 @@
 {
-  "name": "Анатомія 3D",
-  "description": "Інтерактивний 3D-атлас скелета, внутрішніх органів, системних взаємодій та будови клітини на OpenGL ES.",
+  "name": "БіоАтлас 3D",
+  "description": "Інтерактивний 3D-атлас і підручник людини: 206 кісток, органи, тканини, клітина, біологічні процеси та тести.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

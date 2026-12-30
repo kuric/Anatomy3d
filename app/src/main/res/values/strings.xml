@@ -1,6 +1,7 @@
 <resources>
-    <string name="app_name">Анатомія 3D</string>
+    <string name="app_name">БіоАтлас 3D</string>
     <string name="nav_atlas">3D Атлас</string>
+    <string name="nav_textbook">Підручник</string>
     <string name="nav_interactions">Взаємодії</string>
     <string name="nav_catalog">Каталог</string>
     <string name="nav_quiz">Тест</string>
@@ -60,10 +61,21 @@
     <string name="category_connective">Сполучна тканина</string>
     <string name="layer_connective">Тканини</string>
     <string name="filter_connective">Тканини</string>
-    <string name="label_latin_pins">Латина</string>
+    <string name="label_latin_pins">Латинські підписи</string>
     <string name="section_sub_bones_latin">Усі малі кістки (лат.)</string>
-    <string name="label_poster_mode">Плакат</string>
     <string name="hint_latin_tap">Торкніться латинського підпису або кістки</string>
     <string name="section_tissue_details">Тканинна будова</string>
     <string name="tab_tissues">Тканини</string>
+    <string name="section_purpose">Для чого це потрібно</string>
+    <string name="textbook_title">Підручник</string>
+    <string name="textbook_subtitle">Екзамен: 140 глибоких статей (&gt;20 хв)</string>
+    <string name="textbook_roadmap_tab">Роадмап</string>
+    <string name="textbook_processes_tab">Процеси</string>
+    <string name="textbook_chapters_tab">Розділи</string>
+    <string name="textbook_read_time">хв читання</string>
+    <string name="textbook_mark_done">Прочитано</string>
+    <string name="textbook_mark_read">Позначити прочитаним</string>
+    <string name="textbook_prev_lesson">Попередній</string>
+    <string name="textbook_next_lesson">Наступний</string>
+    <string name="textbook_search_hint">Пошук теми, органели або процесу…</string>
 </resources>

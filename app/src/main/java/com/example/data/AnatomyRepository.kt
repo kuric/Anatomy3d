@@ -1522,9 +1522,15 @@ object AnatomyRepository {
     )
 
     val allQuizQuestions: List<QuizQuestion> by lazy {
-        val merged = ArrayList<QuizQuestion>(560)
+        val merged = ArrayList<QuizQuestion>(1450)
         merged.addAll(quizQuestions)
         merged.addAll(ExpandedQuizBank.buildAllQuestions(parts))
+        merged.addAll(ExamQuizAnatomyNeuro.neuroMusclesTissuesQuestions())
+        merged.addAll(ExamQuizAnatomyNeuro.immunologyQuestions())
+        merged.addAll(ExamQuizMicroViro.microbiologyQuestions())
+        merged.addAll(ExamQuizMicroViro.virologyGeneticsQuestions())
+        merged.addAll(ExamQuizMicroViroExtra.extraMicrobiologyQuestions())
+        merged.addAll(ExamQuizMicroViroExtra.extraVirologyGeneticsQuestions())
         val seen = HashSet<String>(merged.size)
         merged.filter { q ->
             val key = "${q.mode.name}|${q.category.name}|${q.prompt.trim().lowercase()}"
@@ -1594,7 +1600,8 @@ object AnatomyRepository {
                 boneCount = 1,
                 tissueType = parent.tissueType,
                 tissueDetails = parent.tissueDetails,
-                detailedInteractions = parent.detailedInteractions
+                detailedInteractions = parent.detailedInteractions,
+                purposeSummary = "Окрема кістка скелета людини (${bone.region}): ${bone.hintUk}. ${parent.purposeSummary}"
             )
         }
     }

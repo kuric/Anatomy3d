@@ -284,7 +284,6 @@ fun AnatomyGLView(
     isIsolated: Boolean = false,
     autoRotate: Boolean = false,
     showBoneLabels: Boolean = false,
-    lightPosterMode: Boolean = false,
     customHighlights: Map<String, HighlightOverride> = emptyMap(),
     cameraCommand: CameraCommand? = null,
     onPartSelected: (String?) -> Unit,
@@ -352,7 +351,6 @@ fun AnatomyGLView(
                 renderer.highlightedPartIds = highlightedPartIds
                 renderer.isIsolated = isIsolated
                 renderer.autoRotate = autoRotate
-                renderer.lightPosterMode = lightPosterMode
                 renderer.customHighlights = customHighlights
             },
             modifier = Modifier.fillMaxSize()
@@ -365,7 +363,6 @@ fun AnatomyGLView(
                 heightPx = heightPx,
                 selectedPartId = selectedPartId,
                 hoveredPartId = hoveredPartId,
-                lightPosterMode = lightPosterMode,
                 onHitRectsUpdated = { rects -> glView.calloutHitRects = rects },
                 modifier = Modifier.fillMaxSize()
             )
@@ -392,7 +389,6 @@ private fun BoneLabelsOverlay(
     heightPx: Float,
     selectedPartId: String?,
     hoveredPartId: String?,
-    lightPosterMode: Boolean,
     onHitRectsUpdated: (List<CalloutHitRect>) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -558,47 +554,15 @@ private fun BoneLabelsOverlay(
                 val rect = Rect(rectLeft, item.y, rectLeft + item.boxW, item.y + item.boxH)
                 newHits.add(CalloutHitRect(rect, lbl.partId))
 
-                val haloCol = if (lightPosterMode) Color(0xAAFFFDF7) else Color(0x99060C14)
-                val leaderCol = when {
-                    hi && lightPosterMode -> Color(0xFF0284C7)
-                    hi -> Color(0xFF38BDF8)
-                    lightPosterMode -> Color(0xDE4A3825)
-                    else -> Color(0xB8F3E6CA)
-                }
-                val dotCol = when {
-                    hi && lightPosterMode -> Color(0xFF0284C7)
-                    hi -> Color(0xFF38BDF8)
-                    lightPosterMode -> Color(0xFF7C4D21)
-                    else -> Color(0xFFF3E6CA)
-                }
-                val bgCol = when {
-                    hi && lightPosterMode -> Color(0xFF0C4A6E)
-                    hi -> Color(0xF00C4A6E)
-                    lightPosterMode -> Color(0xFCFFFFFF)
-                    else -> Color(0xDB0D1927)
-                }
-                val borderCol = when {
-                    hi && lightPosterMode -> Color(0xFF0284C7)
-                    hi -> Color(0xFF38BDF8)
-                    lightPosterMode -> Color(0xD97C6549)
-                    else -> Color(0x8CF3E6CA)
-                }
-                val accentCol = when {
-                    hi -> Color(0xFF38BDF8)
-                    lightPosterMode -> Color(0xFF9A632C)
-                    else -> Color(0xFFE7CE9B)
-                }
-                val textCol = when {
-                    hi -> Color(0xFFFFFFFF)
-                    lightPosterMode -> Color(0xFF141B24)
-                    else -> Color(0xFFF8F1E1)
-                }
-                val subTextCol = when {
-                    hi -> Color(0xFFE0F2FE)
-                    lightPosterMode -> Color(0xFF475569)
-                    else -> Color(0xFFCBD5E1)
-                }
-                val shadowCol = if (lightPosterMode) Color(0x281B140C) else Color(0x45000000)
+                val haloCol = Color(0x99060C14)
+                val leaderCol = if (hi) Color(0xFF38BDF8) else Color(0xB8F3E6CA)
+                val dotCol = if (hi) Color(0xFF38BDF8) else Color(0xFFF3E6CA)
+                val bgCol = if (hi) Color(0xF00C4A6E) else Color(0xDB0D1927)
+                val borderCol = if (hi) Color(0xFF38BDF8) else Color(0x8CF3E6CA)
+                val accentCol = if (hi) Color(0xFF38BDF8) else Color(0xFFE7CE9B)
+                val textCol = if (hi) Color(0xFFFFFFFF) else Color(0xFFF8F1E1)
+                val subTextCol = if (hi) Color(0xFFE0F2FE) else Color(0xFFCBD5E1)
+                val shadowCol = Color(0x45000000)
 
                 val edgeX = if (isLeft) rect.right else rect.left
                 val elbowX = if (isLeft) {
@@ -637,7 +601,7 @@ private fun BoneLabelsOverlay(
 
                 // Exact bone pin dot with contrasting outer halo ring
                 drawCircle(
-                    color = if (lightPosterMode) Color(0xFFFFFFFF) else Color(0xEE081018),
+                    color = Color(0xEE081018),
                     radius = if (hi) dotRadius * 1.85f else dotRadius * 1.45f,
                     center = Offset(lbl.screenX, lbl.screenY)
                 )
@@ -647,7 +611,7 @@ private fun BoneLabelsOverlay(
                     center = Offset(lbl.screenX, lbl.screenY)
                 )
 
-                // Subtle drop shadow so light pills lift crisply off the parchment poster
+                // Subtle drop shadow under callout pill
                 drawRoundRect(
                     color = shadowCol,
                     topLeft = Offset(rect.left, rect.top + shadowOffY),

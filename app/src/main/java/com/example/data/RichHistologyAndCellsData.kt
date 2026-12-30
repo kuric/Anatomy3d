@@ -680,15 +680,21 @@ object RichHistologyAndCellsData {
     fun enrichAllParts(rawParts: List<AnatomyPart>): List<AnatomyPart> {
         val lookup = rawParts.associateBy { it.id }
         return rawParts.map { part ->
+            val purpose = if (part.purposeSummary.isNotBlank()) {
+                part.purposeSummary
+            } else {
+                CellProcessesAndTextbookData.resolvePurposeSummary(part)
+            }
             if (part.tissueType.isNotBlank() && part.detailedInteractions.isNotEmpty()) {
-                part
+                part.copy(purposeSummary = purpose)
             } else {
                 val (tType, tDetails) = resolveTissueInfo(part)
                 val richInteractions = resolveDetailedInteractions(part, lookup)
                 part.copy(
                     tissueType = tType,
                     tissueDetails = tDetails,
-                    detailedInteractions = richInteractions
+                    detailedInteractions = richInteractions,
+                    purposeSummary = purpose
                 )
             }
         }

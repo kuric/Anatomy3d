@@ -29,6 +29,7 @@ import com.example.ui.screens.Atlas3DScreen
 import com.example.ui.screens.CatalogScreen
 import com.example.ui.screens.InteractionsScreen
 import com.example.ui.screens.QuizScreen
+import com.example.ui.screens.TextbookScreen
 import com.example.ui.theme.Anatomy3DTheme
 import com.example.ui.theme.AtlasObsidian
 
@@ -57,6 +58,8 @@ private fun AnatomyAppRoot(viewModel: AnatomyViewModel) {
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val catalogFilter by viewModel.catalogFilter.collectAsStateWithLifecycle()
     val quizState by viewModel.quizState.collectAsStateWithLifecycle()
+    val completedLessonIds by viewModel.completedLessonIds.collectAsStateWithLifecycle()
+    val completedRoadmapStepIds by viewModel.completedRoadmapStepIds.collectAsStateWithLifecycle()
 
     // Return to 3D Atlas when pressing back from secondary tabs
     if (destination != AppDestination.ATLAS_3D && !quizState.isSessionActive) {
@@ -83,7 +86,9 @@ private fun AnatomyAppRoot(viewModel: AnatomyViewModel) {
                         atlasState = atlasState,
                         searchQuery = searchQuery,
                         catalogFilter = catalogFilter,
-                        quizState = quizState
+                        quizState = quizState,
+                        completedLessonIds = completedLessonIds,
+                        completedRoadmapStepIds = completedRoadmapStepIds
                     )
                 }
             }
@@ -110,7 +115,9 @@ private fun AnatomyAppRoot(viewModel: AnatomyViewModel) {
                         atlasState = atlasState,
                         searchQuery = searchQuery,
                         catalogFilter = catalogFilter,
-                        quizState = quizState
+                        quizState = quizState,
+                        completedLessonIds = completedLessonIds,
+                        completedRoadmapStepIds = completedRoadmapStepIds
                     )
                 }
             }
@@ -125,7 +132,9 @@ private fun ScreenHost(
     atlasState: com.example.ui.AtlasUiState,
     searchQuery: String,
     catalogFilter: com.example.data.AnatomyCategory?,
-    quizState: com.example.ui.QuizUiState
+    quizState: com.example.ui.QuizUiState,
+    completedLessonIds: Set<String>,
+    completedRoadmapStepIds: Set<String>
 ) {
     when (destination) {
         AppDestination.ATLAS_3D -> Atlas3DScreen(
@@ -147,7 +156,6 @@ private fun ScreenHost(
             onIsolateSelectedOrgan = viewModel::isolateSelectedOrganAndFocus,
             onToggleAutoRotate = viewModel::toggleAutoRotate,
             onToggleBoneLabels = viewModel::toggleBoneLabels,
-            onTogglePosterMode = viewModel::togglePosterMode,
             onToggleIsolate = viewModel::toggleIsolate,
             onPartSelected = viewModel::onPartSelected,
             onPartHovered = viewModel::onPartHovered,
@@ -158,6 +166,15 @@ private fun ScreenHost(
             onExpandDetail = viewModel::expandDetailSheet,
             onClearSelection = viewModel::clearSelection,
             onFocusRelatedPart = { partId -> viewModel.focusOnPart(partId, openDetail = true) }
+        )
+
+        AppDestination.TEXTBOOK -> TextbookScreen(
+            completedLessonIds = completedLessonIds,
+            completedRoadmapStepIds = completedRoadmapStepIds,
+            onToggleLessonCompleted = viewModel::toggleLessonCompleted,
+            onToggleRoadmapStepCompleted = viewModel::toggleRoadmapStepCompleted,
+            onOpen3DLink = viewModel::openTextbook3DLink,
+            onOpenQuizCategory = viewModel::openQuizCategory
         )
 
         AppDestination.INTERACTIONS -> InteractionsScreen(

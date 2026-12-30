@@ -13,7 +13,9 @@ import com.example.data.QuizCategory
 import com.example.data.QuizMode
 import com.example.data.QuizQuestion
 import com.example.data.QuizResultRecord
+import com.example.data.RoadmapStep
 import com.example.data.SystemInteraction
+import com.example.data.Textbook3DLink
 import com.example.gl.CameraCommand
 import com.example.gl.CameraCommandType
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,7 +44,6 @@ data class AtlasUiState(
     val isIsolated: Boolean = false,
     val autoRotate: Boolean = false,
     val showBoneLabels: Boolean = true,
-    val lightPosterMode: Boolean = false,
     val isDetailSheetExpanded: Boolean = false,
     val cameraCommand: CameraCommand? = null
 ) {
@@ -97,6 +98,16 @@ class AnatomyViewModel(application: Application) : AndroidViewModel(application)
 
     private val _quizState = MutableStateFlow(loadInitialQuizState())
     val quizState: StateFlow<QuizUiState> = _quizState.asStateFlow()
+
+    private val _completedLessonIds = MutableStateFlow(
+        prefs.getStringSet("completed_lessons", emptySet())?.toSet() ?: emptySet()
+    )
+    val completedLessonIds: StateFlow<Set<String>> = _completedLessonIds.asStateFlow()
+
+    private val _completedRoadmapStepIds = MutableStateFlow(
+        prefs.getStringSet("completed_roadmap_steps", emptySet())?.toSet() ?: emptySet()
+    )
+    val completedRoadmapStepIds: StateFlow<Set<String>> = _completedRoadmapStepIds.asStateFlow()
 
     private fun loadInitialQuizState(): QuizUiState {
         return QuizUiState(
@@ -167,8 +178,88 @@ class AnatomyViewModel(application: Application) : AndroidViewModel(application)
         _atlasState.update { it.copy(showBoneLabels = !it.showBoneLabels) }
     }
 
-    fun togglePosterMode() {
-        _atlasState.update { it.copy(lightPosterMode = !it.lightPosterMode) }
+    fun toggleLessonCompleted(lessonId: String) {
+        val updated = if (_completedLessonIds.value.contains(lessonId)) {
+            _completedLessonIds.value - lessonId
+        } else {
+            _completedLessonIds.value + lessonId
+        }
+        _completedLessonIds.value = updated
+        prefs.edit().putStringSet("completed_lessons", updated).apply()
+    }
+
+    fun toggleRoadmapStepCompleted(step: RoadmapStep) {
+        val lessonId = step.targetLessonId
+        val currentlyDone = _completedRoadmapStepIds.value.contains(step.id) ||
+            (lessonId != null && _completedLessonIds.value.contains(lessonId))
+
+        val updatedSteps = if (currentlyDone) {
+            _completedRoadmapStepIds.value - step.id
+        } else {
+            _completedRoadmapStepIds.value + step.id
+        }
+        _completedRoadmapStepIds.value = updatedSteps
+
+        val editor = prefs.edit().putStringSet("completed_roadmap_steps", updatedSteps)
+        if (lessonId != null) {
+            val updatedLessons = if (currentlyDone) {
+                _completedLessonIds.value - lessonId
+            } else {
+                _completedLessonIds.value + lessonId
+            }
+            _completedLessonIds.value = updatedLessons
+            editor.putStringSet("completed_lessons", updatedLessons)
+        }
+        editor.apply()
+    }
+
+    fun openQuizCategory(category: QuizCategory) {
+        exitQuizSession()
+        selectQuizCategory(category)
+        _currentDestination.value = AppDestination.QUIZ
+    }
+
+    fun openTextbook3DLink(link: Textbook3DLink) {
+        when {
+            link.highlightPartIds.isNotEmpty() -> {
+                val targetMode = link.layerMode ?: LayerMode.ALL
+                val organIds = link.highlightPartIds.filter { id ->
+                    AnatomyRepository.findPart(id)?.category == AnatomyCategory.ORGAN
+                }.toSet()
+                val firstCam = link.focusCamera
+                    ?: link.highlightPartIds.firstOrNull()?.let { AnatomyRepository.findPart(it)?.focusCamera }
+                    ?: if (targetMode == LayerMode.CELL) AnatomyRepository.DEFAULT_CELL_CAMERA else AnatomyRepository.DEFAULT_BODY_CAMERA
+                _currentDestination.value = AppDestination.ATLAS_3D
+                _atlasState.update {
+                    it.copy(
+                        layerMode = targetMode,
+                        showSkeleton = targetMode != LayerMode.CELL,
+                        showMuscles = false,
+                        showOrgans = targetMode != LayerMode.CELL && targetMode != LayerMode.SKELETON,
+                        boneXrayAlpha = if (targetMode == LayerMode.ORGANS) 0.22f else 0.94f,
+                        isolatedOrganIds = if (organIds.size >= 2) organIds else emptySet(),
+                        selectedPartId = null,
+                        highlightedPartIds = AnatomyRepository.expandPartIdsForHighlight(link.highlightPartIds),
+                        activeInteractionTitle = link.label,
+                        isIsolated = false,
+                        isLayersPanelOpen = false,
+                        autoRotate = false,
+                        isDetailSheetExpanded = false,
+                        cameraCommand = CameraCommand(commandIdGen.incrementAndGet(), CameraCommandType.FOCUS, firstCam)
+                    )
+                }
+            }
+            link.partId != null -> focusOnPart(link.partId, openDetail = true)
+            link.layerMode != null -> {
+                _currentDestination.value = AppDestination.ATLAS_3D
+                setLayerMode(link.layerMode)
+                link.focusCamera?.let { cam ->
+                    _atlasState.update {
+                        it.copy(cameraCommand = CameraCommand(commandIdGen.incrementAndGet(), CameraCommandType.FOCUS, cam))
+                    }
+                }
+            }
+        }
     }
 
     fun setBoneXrayAlpha(alpha: Float) {

@@ -15,7 +15,11 @@ class QuizBankUnitTest {
         val coreCategories = listOf(
             QuizCategory.BONE_NAMES,
             QuizCategory.ORGAN_LOCATION,
-            QuizCategory.ORGAN_FUNCTIONS
+            QuizCategory.ORGAN_FUNCTIONS,
+            QuizCategory.NEURO_MUSCLES_TISSUES,
+            QuizCategory.MICROBIOLOGY,
+            QuizCategory.VIROLOGY_GENETICS,
+            QuizCategory.IMMUNOLOGY
         )
         for (cat in coreCategories) {
             val count = AnatomyRepository.quizCountFor(cat, QuizMode.CLASSIC)
@@ -24,7 +28,7 @@ class QuizBankUnitTest {
         }
         val allCount = AnatomyRepository.quizCountFor(QuizCategory.ALL, QuizMode.CLASSIC)
         println("CLASSIC ALL count = $allCount")
-        assertTrue("Expected >= 300 total classic questions, got $allCount", allCount >= 300)
+        assertTrue("Expected >= 900 total classic questions, got $allCount", allCount >= 900)
     }
 
     @Test
@@ -105,6 +109,102 @@ class QuizBankUnitTest {
             assertTrue("Blank tissueType for ${part.id}", part.tissueType.isNotBlank())
             assertTrue("Blank tissueDetails for ${part.id}", part.tissueDetails.isNotBlank())
             assertTrue("Empty detailedInteractions for ${part.id}", part.detailedInteractions.isNotEmpty())
+            assertTrue("Blank purposeSummary for ${part.id}", part.purposeSummary.isNotBlank())
+        }
+    }
+
+    @Test
+    fun textbookAndCellProcessesAreValid() {
+        val chapters = com.example.data.CellProcessesAndTextbookData.textbookChapters
+        val lessons = com.example.data.CellProcessesAndTextbookData.allLessons
+        val processes = com.example.data.CellProcessesAndTextbookData.cellProcesses
+        val longform = lessons.filter { it.readMinutes > 20 && it.articleSections.size >= 6 }
+        val sectionCounts = lessons.map { it.articleSections.size }
+        val wordCounts = lessons.map { com.example.data.ArticleDepthEnricher.countWords(it) }
+        val readMinutesList = lessons.map { it.readMinutes }
+        println(
+            "TEXTBOOK_CHAPTERS=${chapters.size} LESSONS=${lessons.size} " +
+                "LONGFORM_GT_20M=${longform.size}/${lessons.size} CELL_PROCESSES=${processes.size}"
+        )
+        println(
+            "MIN_SEC=${sectionCounts.minOrNull()} AVG_SEC=${"%.2f".format(sectionCounts.average())} MAX_SEC=${sectionCounts.maxOrNull()} " +
+                "MIN_WORDS=${wordCounts.minOrNull()} AVG_WORDS=${"%.1f".format(wordCounts.average())} MAX_WORDS=${wordCounts.maxOrNull()} " +
+                "MIN_MIN=${readMinutesList.minOrNull()} MAX_MIN=${readMinutesList.maxOrNull()}"
+        )
+        assertEquals("Expected 22 textbook chapters", 22, chapters.size)
+        assertEquals("Expected 140 textbook lessons", 140, lessons.size)
+        val deficient = lessons.filter { it.readMinutes <= 20 || it.articleSections.size < 6 }
+            .map { "${it.id}(sec=${it.articleSections.size},min=${it.readMinutes})" }
+        assertTrue(
+            "Expected ALL 140 articles to have readMinutes > 20 and >= 6 sections; deficient=$deficient",
+            deficient.isEmpty()
+        )
+        assertTrue("Expected >= 12 cell processes", processes.size >= 12)
+
+        for (lesson in lessons) {
+            assertTrue("Lesson ${lesson.id} missing purposeBlock", lesson.purposeBlock.isNotBlank())
+            assertTrue("Lesson ${lesson.id} missing mechanismSteps", lesson.mechanismSteps.isNotEmpty())
+            assertTrue("Lesson ${lesson.id} missing 3D links", lesson.links3D.isNotEmpty())
+            val headings = lesson.articleSections.map { it.heading.trim() }
+            val duplicateHeadings = headings.groupingBy { it }.eachCount().filter { it.value > 1 }.keys
+            assertTrue(
+                "Lesson ${lesson.id} has duplicate section headings: $duplicateHeadings",
+                duplicateHeadings.isEmpty()
+            )
+            for (sec in lesson.articleSections) {
+                assertTrue("Lesson ${lesson.id} has blank section heading", sec.heading.isNotBlank())
+                assertTrue(
+                    "Lesson ${lesson.id} section '${sec.heading}' has empty/blank paragraphs",
+                    sec.paragraphs.isNotEmpty() && sec.paragraphs.all { it.isNotBlank() }
+                )
+            }
+            for (link in lesson.links3D) {
+                link.partId?.let { id ->
+                    assertNotNull("Unknown partId '$id' in lesson ${lesson.id}", AnatomyRepository.findPart(id))
+                }
+                for (hid in link.highlightPartIds) {
+                    assertNotNull("Unknown highlightPartId '$hid' in lesson ${lesson.id}", AnatomyRepository.findPart(hid))
+                }
+            }
+        }
+        for (proc in processes) {
+            assertTrue("Process ${proc.id} missing purposeUk", proc.purposeUk.isNotBlank())
+            assertTrue("Process ${proc.id} missing steps", proc.steps.size >= 3)
+            assertTrue("Process ${proc.id} missing organelles", proc.organelleIds.isNotEmpty())
+            for (oid in proc.organelleIds) {
+                assertNotNull("Unknown organelleId '$oid' in process ${proc.id}", AnatomyRepository.findPart(oid))
+            }
+        }
+    }
+
+    @Test
+    fun roadmapReferencesValidLessonsAndParts() {
+        val stages = com.example.data.RoadmapData.stages
+        val steps = com.example.data.RoadmapData.allSteps
+        println("ROADMAP_STAGES=${stages.size} ROADMAP_STEPS=${steps.size}")
+        assertEquals("Expected 10 roadmap stages", 10, stages.size)
+        assertEquals("Duplicate roadmap step IDs", steps.size, steps.map { it.id }.toSet().size)
+        for (step in steps) {
+            step.targetLessonId?.let { lid ->
+                assertNotNull(
+                    "Roadmap step '${step.id}' references missing lesson '$lid'",
+                    com.example.data.CellProcessesAndTextbookData.findLesson(lid)
+                )
+            }
+            step.link3D?.let { link ->
+                link.partId?.let { pid ->
+                    assertNotNull(
+                        "Roadmap step '${step.id}' references unknown partId '$pid'",
+                        AnatomyRepository.findPart(pid)
+                    )
+                }
+                for (hid in link.highlightPartIds) {
+                    assertNotNull(
+                        "Roadmap step '${step.id}' references unknown highlightPartId '$hid'",
+                        AnatomyRepository.findPart(hid)
+                    )
+                }
+            }
         }
     }
 }

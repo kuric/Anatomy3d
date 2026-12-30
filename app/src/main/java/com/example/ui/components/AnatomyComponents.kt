@@ -13,13 +13,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Hub
-import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Quiz
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ViewInAr
+import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Hub
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Quiz
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.ViewInAr
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -147,8 +149,9 @@ private data class NavEntry(
 
 private val navEntries = listOf(
     NavEntry(AppDestination.ATLAS_3D, R.string.nav_atlas, Icons.Filled.ViewInAr, Icons.Outlined.ViewInAr, "nav_atlas"),
+    NavEntry(AppDestination.TEXTBOOK, R.string.nav_textbook, Icons.Filled.AutoStories, Icons.Outlined.AutoStories, "nav_textbook"),
     NavEntry(AppDestination.INTERACTIONS, R.string.nav_interactions, Icons.Filled.Hub, Icons.Outlined.Hub, "nav_interactions"),
-    NavEntry(AppDestination.CATALOG, R.string.nav_catalog, Icons.Filled.MenuBook, Icons.Outlined.MenuBook, "nav_catalog"),
+    NavEntry(AppDestination.CATALOG, R.string.nav_catalog, Icons.Filled.Search, Icons.Outlined.Search, "nav_catalog"),
     NavEntry(AppDestination.QUIZ, R.string.nav_quiz, Icons.Filled.Quiz, Icons.Outlined.Quiz, "nav_quiz")
 )
 

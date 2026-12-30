@@ -24,6 +24,7 @@ enum class InteractionTool {
 
 enum class AppDestination(val route: String) {
     ATLAS_3D("atlas_3d"),
+    TEXTBOOK("textbook"),
     INTERACTIONS("interactions"),
     CATALOG("catalog"),
     QUIZ("quiz")
@@ -85,7 +86,8 @@ data class AnatomyPart(
     val boneCount: Int = 0,
     val tissueType: String = "",
     val tissueDetails: String = "",
-    val detailedInteractions: List<PartInteractionDetail> = emptyList()
+    val detailedInteractions: List<PartInteractionDetail> = emptyList(),
+    val purposeSummary: String = ""
 )
 
 data class SystemInteraction(
@@ -102,10 +104,14 @@ data class SystemInteraction(
 )
 
 enum class QuizCategory(val titleUk: String, val subtitleUk: String) {
-    ALL("Усі теми", "Мікс кісток, органів, функцій та клітин"),
-    BONE_NAMES("Назви кісток", "Будова скелета та латинські терміни"),
-    ORGAN_LOCATION("Розташування органів", "Де знаходяться органи відносно кісток"),
-    ORGAN_FUNCTIONS("Функції та клітини", "Роль органів, взаємодії та органели")
+    ALL("Усі теми (Екзамен)", "Повний мікс: анатомія, клітини, мікробіологія, віруси й імунітет"),
+    BONE_NAMES("Назви кісток", "Усі 206 кісток, череп, хребет і латинські терміни"),
+    ORGAN_LOCATION("Розташування органів", "Топографія органів відносно кісток і порожнин"),
+    ORGAN_FUNCTIONS("Функції та клітини", "Роль органів, взаємодії та органели клітини"),
+    NEURO_MUSCLES_TISSUES("М'язи, тканини, НС", "Черепні нерви, сплетення, судини, гістологія, ембріологія"),
+    MICROBIOLOGY("Мікробіологія", "Бактерії, Грама, антибіотики, AMR, патогени, гриби, паразити"),
+    VIROLOGY_GENETICS("Віруси, фаги, ДНК", "ДНК/РНК, CRISPR, Балтімор, ВІЛ, гепатити й бактеріофаги"),
+    IMMUNOLOGY("Імунологія", "Вроджений і адаптивний імунітет, MHC, антитіла, вакцини")
 }
 
 enum class QuizMode(val titleUk: String) {

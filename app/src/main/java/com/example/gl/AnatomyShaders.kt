@@ -18,7 +18,6 @@ object AnatomyShaders {
         precision mediump float;
         varying vec2 vUv;
         uniform float uIsCellMode;
-        uniform float uIsPosterMode;
         void main() {
             vec2 centered = (vUv - vec2(0.5, 0.52)) * vec2(1.12, 0.90);
             float dist = length(centered);
@@ -26,16 +25,9 @@ object AnatomyShaders {
             vec3 edgeCol = vec3(0.028, 0.045, 0.075);
             vec3 bodyCenter = vec3(0.088, 0.148, 0.228);
             vec3 cellCenter = vec3(0.055, 0.160, 0.210);
-            vec3 darkCol = mix(edgeCol, mix(bodyCenter, cellCenter, uIsCellMode), glow * 0.88);
+            vec3 col = mix(edgeCol, mix(bodyCenter, cellCenter, uIsCellMode), glow * 0.88);
             float lowerShade = smoothstep(0.0, 0.30, vUv.y);
-            darkCol *= (0.85 + 0.15 * lowerShade);
-
-            // Crisp warm-white anatomical wall-chart poster backdrop
-            vec3 posterCenter = vec3(0.985, 0.978, 0.956);
-            vec3 posterEdge = vec3(0.905, 0.888, 0.848);
-            vec3 posterCol = mix(posterEdge, posterCenter, 0.45 + 0.55 * glow);
-
-            vec3 col = mix(darkCol, posterCol, uIsPosterMode * (1.0 - uIsCellMode));
+            col *= (0.85 + 0.15 * lowerShade);
             gl_FragColor = vec4(col, 1.0);
         }
     """

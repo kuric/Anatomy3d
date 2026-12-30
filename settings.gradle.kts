@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Anatomy3D"
+rootProject.name = "BioAtlas3D"
 
 include(":app")

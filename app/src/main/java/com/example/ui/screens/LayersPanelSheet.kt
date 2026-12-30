@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.FilterChip
@@ -80,6 +81,7 @@ fun LayersPanelSheet(
     onToggleOrganIsolation: (String) -> Unit,
     onIsolateGroup: (Set<String>, String) -> Unit,
     onClearOrganIsolation: () -> Unit,
+    onToggleBoneLabels: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -90,9 +92,10 @@ fun LayersPanelSheet(
     GlassSurface(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(max = 460.dp),
+            .heightIn(max = 360.dp),
         shape = RoundedCornerShape(24.dp),
-        borderColor = AtlasCyan.copy(alpha = 0.45f)
+        color = AtlasObsidian.copy(alpha = 0.90f),
+        borderColor = AtlasCyan.copy(alpha = 0.55f)
     ) {
         Column(
             modifier = Modifier
@@ -198,6 +201,60 @@ fun LayersPanelSheet(
                 onToggle = onToggleOrgans,
                 onAlphaChange = onSetOrgansAlpha
             )
+
+            // Latin callouts toggle moved here from top bar
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = AtlasSurfaceElevated,
+                border = BorderStroke(
+                    1.dp,
+                    if (state.showBoneLabels) AtlasBoneIvory.copy(alpha = 0.45f) else AtlasGlassBorder
+                )
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.TextFields,
+                            contentDescription = null,
+                            tint = if (state.showBoneLabels) AtlasBoneIvory else AtlasTextSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Column {
+                            Text(
+                                text = stringResource(R.string.label_latin_pins),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = if (state.showBoneLabels) AtlasTextPrimary else AtlasTextSecondary
+                            )
+                            Text(
+                                text = "Підписи кісток на 3D-скелеті",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = AtlasTextSecondary
+                            )
+                        }
+                    }
+                    Switch(
+                        checked = state.showBoneLabels,
+                        onCheckedChange = { onToggleBoneLabels() },
+                        modifier = Modifier.testTag("layer_switch_latin_labels"),
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = AtlasObsidian,
+                            checkedTrackColor = AtlasBoneIvory,
+                            uncheckedThumbColor = AtlasTextSecondary,
+                            uncheckedTrackColor = AtlasGlassBorder
+                        )
+                    )
+                }
+            }
 
             HorizontalDivider(color = AtlasGlassBorder)
 
